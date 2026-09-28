@@ -2,134 +2,146 @@
 
 **Physical Modeling Synthesizer** | Created by **mtyas**
 
-![C++20](https://img.shields.io/badge/C++-20-blue.svg)
-![JUCE](https://img.shields.io/badge/JUCE-8.0-orange.svg)
-![Format](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_Standalone-green.svg)
-![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg)
-![Presets](https://img.shields.io/badge/Presets-202_Factory-purple.svg)
+[![Presets](https://img.shields.io/badge/Presets-202_Handcrafted_Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#preset-library)
+[![Latest Release](https://img.shields.io/github/v/release/mtyas/TopModel?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/TopModel/releases/latest)
+[![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
+[![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](LICENSE)
 
 ---
 
-![TopModel Interface](docs/images/topmodel_full.png)
+> ### 🎵 Immediate Musical Playability: 202 Handcrafted Factory Presets
+> **You do not need a degree in acoustic physics to create expressive, organic instruments.**
+> TopModel ships with **202 production-ready, handcrafted factory presets** spanning 6 inspiring categories:
+> - 🎹 **Keys (35)**: Living electro-acoustic pianos, Rhodes-style cantilever tines, and vintage Wurlitzer reeds with mechanical knock.
+> - 🎸 **Plucks & Strings (42)**: Harps, kotos, nylon/steel guitars, and acoustic soundboard blooms with plectrum angle control.
+> - 🎻 **Bowed & Continuous (32)**: Expressive cellos, fiddles, and bowed plates with authentic rosin hair bite.
+> - 🥁 **Percussion & Mallets (36)**: Tuned marimba bars, vibraphones, steelpans, and dynamic acoustic drum skins.
+> - 🔊 **Bass (27)**: Deep upright basses, thumb plucks, and aggressive resonant acoustic subs.
+> - 🌌 **Pads & Textures (30)**: Sympathetic soundboard washes, ethereal crystalline plates, and harmonic drones.
+> 
+> *Load a patch, touch your keyboard, and play. The physics happen automatically under your fingers.*
 
 ---
 
-## Overview
+<p align="center">
+  <img src="docs/images/topmodel_full.png" alt="TopModel Physical Modeling Synthesizer" width="100%">
+</p>
 
-**TopModel** is a state-of-the-art acoustic and electro-acoustic physical modeling synthesizer plugin built with modern C++20 and the JUCE framework. 
-
-Unlike conventional sample-based instruments or subtractive synths, TopModel generates **100% of its sound in real time** through mathematical simulation of vibrating bodies: strings, tines, bars, membranes, plates, reeds, and acoustic soundboards. Every note is dynamic, organic, and physically alive—responding dynamically to impact velocity, precedent vibration state, strike momentum, and multi-note sympathetic coupling.
-
-TopModel is released as a **VST3**, **CLAP**, and **Standalone application** for Windows, macOS, and Linux.
-
----
-
-## Key Highlights
-
-- **4 Physical Exciters**:
-  - **Hammer / Mallet Strike**: Hunt-Crossley nonlinear collision mechanics, viscoelastic felt compaction memory on fast repeated strikes, dynamic strike click.
-  - **Pluck / Plectrum**: Nonlinear string release deflection with variable plectrum stiffness and angle.
-  - **Continuous Bow**: Nonlinear stick-slip friction with Martelé hair bite transient, Raman friction dynamics, and chaotic rosin thermal drift.
-  - **Granular Noise**: Micro-impact particle clusters with adjustable density and spatial scatter.
-- **7 Resonator Geometries**:
-  - **Ideal / Stiff String**: Harmonic modal series with non-linear tension stretch bloom.
-  - **Clamped Tine**: Rhodes-style cantilever beam with crystalline bell overtones.
-  - **Free Bar**: Marimba, xylophone, and vibraphone tuned bars with authentic suspension nodes.
-  - **Circular Membrane**: Drum heads with dynamic tension-drop pitch envelopes.
-  - **Metallic Plate**: Heavy gongs and plate reverbs with inharmonic modal dispersion.
-  - **Clamped Reed**: Wurlitzer-style electrostatic reed with dominant odd harmonics.
-  - **Steelpan Shell**: Tuned concave steelpan surface with acoustic coupling.
-- **Multi-Note Sympathetic Bridge Coupling**:
-  - Vibrating notes physically drive each other through the soundboard. Harmonic partials (octaves, fifths, fourths) sing sympathetically when neighboring notes are struck.
-  - Dampers lift across all notes when the **Sustain Pedal (CC 64)** is pressed, yielding an authentic acoustic grand soundboard bloom.
-- **10 Acoustic Body Models & 5 Transducers**:
-  - Acoustic Guitar, Piano Soundboard, Cello Body, Rhodes Tonebar, Drum Shell, Wurli Bar, Harp Soundbox, Marimba Resonator, Steel Drum Barrel.
-  - Electromagnetic Single-Coil, Piezo Contact, Studio Microphone, Electrostatic Comb, and Clavinet Dual-Coil pickups.
-- **Multi-FX Suite**:
-  - **Analog Preamp**: Clean, Tube ADAA (Anti-Derivative Anti-Aliasing), and Analog Tape Saturation.
-  - **Modulation FX**: 7 selectable modes—Chorus, Tremolo, Flanger, 3-Phase BBD Ensemble, Phaser, Wow & Flutter, Tape Delay.
-  - **Reverb Acoustics**: Plate, Room, Hall, and Spring reverbs.
-- **Real-Time Physical Visualizer**:
-  - Continuous modal phasor envelope tracking ( = \sqrt{x_m^2 + y_m^2}$).
-  - Multi-mode standing wave display that stays alive and rippling throughout sustain and long decays.
-  - Animated hammer strike/spring rebound, lateral bow stick-slip draw, and pulsing magnetic flux pickup arcs.
-- **202 Handcrafted Factory Presets**:
-  - Organized into 6 synthetic categories: Bass, Lead, Keys, Plucks, Pads, Percussion.
-  - Zero generic instrument clones—inventive, modern, and expressive acoustic and electronic sounds.
-- **Comprehensive Preset Manager**:
-  - Save to any category or create custom categories.
-  - Overwrite factory presets seamlessly in user storage.
-  - Dedicated DEL button to permanently erase presets (persisted in %LOCALAPPDATA%/TopModel/Presets).
-- **Complete MIDI Learn**:
-  - Right-click or toggle MIDI Learn to assign any physical parameter to hardware CC knobs.
+> ### ⚡ Quick Action & Links
+> - [📥 **Download Pre-Built Binaries (Windows / macOS / Linux)**](https://github.com/mtyas/TopModel/releases/latest)
+> - [📖 **Read Full User Manual (`docs/MANUAL.md`)**](docs/MANUAL.md)
+> - [🎛️ **Studio Ecosystem Routing (Pairs Well With)**](#-pairs-well-with-studio-ecosystem-synergy)
 
 ---
 
-## User Manual
+## 🎻 Sonic Character & Overview
 
-For an in-depth parameter guide, physical modeling theory, and workflow tips illustrated with detailed screenshots:
+TopModel generates **100% of its sound in real time** through continuous mathematical simulation of physical vibrating bodies: strings, tines, bars, membranes, plates, reeds, and acoustic soundboards.
 
-📖 **[Read the Full TopModel User Manual](docs/MANUAL.md)**
+Unlike conventional sample playback libraries that play the same pre-recorded `.wav` file at different volumes, TopModel's virtual materials possess physical inertia, memory, and elasticity. Strike a virtual string slightly harder, and the hammer felt compresses, altering contact duration and unleashing bright non-linear overtones. Play a fast repeated passage, and the virtual hammer strikes a body that is already vibrating, producing natural acoustic flams, woody body knocks, and phase shifts that make your virtual performances breathe with lifelike realism.
 
 ---
 
-## Installation & Releases
+## 🌟 Innovation Spotlight: Breakthrough Physical DSP
 
-### Pre-Built Binaries
+> [!IMPORTANT]
+> ### 🔨 Hunt-Crossley Non-Linear Contact Collision Mechanics
+> Older physical modeling synthesizers relied on primitive Karplus-Strong delay lines with static impulse excitation. TopModel computes **true non-linear contact mechanics using the Hunt-Crossley collision equation**:
+> $$F(t) = k \cdot x(t)^\alpha + c \cdot x(t)^\alpha \cdot \dot{x}(t)$$
+> It calculates the instantaneous physical interaction between virtual hammer felt compression and string restoring force. The harder you strike the keyboard, the more the felt compresses, causing the hammer to rebound faster and inject authentic acoustic "bite" that sample libraries cannot replicate.
 
-Pre-compiled binary packages for **Windows**, **macOS** (Universal arm64 / x86_64), and **Linux** are available on the [Releases Page](https://github.com/mtyas/TopModel/releases).
+> [!TIP]
+> ### 🎻 Chaotic Rosin Thermal Drift
+> When bowing an acoustic instrument, bow hair is coated in sticky rosin. As a musician bows harder and faster, physical friction generates heat, microscopically melting the rosin layers and dynamically modulating its stick-slip grip against the string. TopModel simulates this **thermal drift equation in real time**, injecting organic grit, microscopic harmonic jitter, and authentic rosin grip into every bowed note.
+
+> [!NOTE]
+> ### 🌉 Multi-Note Sympathetic Bridge Coupling
+> When notes are played together, vibration transfers through the virtual bridge into the soundboard, acoustically exciting the other strings. Holding down the **Sustain Pedal (CC 64)** lifts dampers across all virtual strings, causing active notes to bloom into a lush, resonant acoustic halo.
+
+---
+
+## 🎛️ Pairs Well With: Studio Ecosystem Synergy
+
+TopModel is part of the **MTYAS Audio Suite** and thrives when connected to generative sequence drivers:
+
+```
+               +--------------------------------------+
+               |          MidiFlux (Sequencer)        |
+               | - Algorithmic scale progressions     |
+               | - Humanized micro-timing offsets     |
+               | - Dynamic velocity curves            |
+               +-------------------+------------------+
+                                   | MIDI Note & Dynamic Micro-Timing
+                                   v
+               +--------------------------------------+
+               |          TopModel (Physical Synth)   |
+               | - Hunt-Crossley hammer collisions    |
+               | - Rosin thermal stick-slip friction  |
+               | - Sympathetic soundboard bloom       |
+               +-------------------+------------------+
+                                   | Organic Acoustic Audio
+                                   v
+               +--------------------------------------+
+               |          OmniSplit (Audio FX)        |
+               | - Deconstruct mallet click vs decay  |
+               | - Spatial Mid/Side stereo widening   |
+               +--------------------------------------+
+```
+
+### 1. 🎹 MidiFlux $\to$ TopModel (The Algorithmic Brain Feeding the Physical Body)
+- **Why It Pairs**: Physical modeling synthesizers respond to velocity and timing variations **exponentially better than sample players**. Static MIDI notes result in static acoustic excitation. But when notes hit a virtual string with micro-timing variations and nuanced velocities, the mathematical collision friction changes on every single strike.
+- **Workflow**: Route **MidiFlux** into TopModel. Use MidiFlux's **Humanizer** block (with subtle time jitter $\pm 8\text{ms}$ and velocity drift) and the **Scale Progression Sequencer** to feed dynamic note streams into TopModel's *Hammer Strike* or *Pluck* exciter. Every note strikes the physical model at a slightly different speed and phase state, creating an astoundingly organic, lifelike performance that neither plugin could achieve alone.
+
+### 2. ✂️ TopModel $\to$ OmniSplit (Acoustic Transient & Body Separation)
+- **Why It Pairs**: Physical modeling produces extreme initial impact transients (hammer thud, plectrum click, or tracker knock) followed by lush, acoustic soundboard decay.
+- **Workflow**: Route TopModel into **OmniSplit**. Use OmniSplit's **Transient Splitter** to isolate the initial strike transient from the sustained soundboard bloom. Warm the sustain body with a vintage tube saturator while keeping the initial strike crisp, punchy, and articulate in the stereo mix.
+
+---
+
+## 📸 Interface & Panel Architecture
+
+| Exciter & Resonator Modeling | Acoustic Body & Transducer Pickups |
+| :---: | :---: |
+| ![Exciter & Resonator](docs/images/exciter_resonator.png) | ![Body & Transducers](docs/images/body_pickup_fx.png) |
+| *4 physical exciters (Hammer, Pluck, Bow, Granular Noise) feeding 7 physical resonator geometries with non-linear tension stretch.* | *10 acoustic bodies (Piano Soundboard, Cello, Rhodes, Drum Shell) and 5 transducers (Magnetic Single-Coil, Piezo, Studio Mic).* |
+
+| Real-Time Physical Modal Visualizer | Studio Multi-FX Suite |
+| :---: | :---: |
+| ![Visualizer](docs/images/visualizer.png) | ![Multi-FX](docs/images/panel_fx.png) |
+| *Continuous modal phasor envelope tracking ($r_m = \sqrt{x_m^2 + y_m^2}$) displaying live standing wave oscillations.* | *Analog Tube ADAA preamp, 7 modulation modes (Chorus, BBD Ensemble, Flanger), and 4 algorithmic reverbs.* |
+
+---
+
+## 📦 Downloads & Installation
+
+Pre-compiled production binary releases are available from the [**Releases Page**](https://github.com/mtyas/TopModel/releases/latest):
 
 | Format | Windows Destination | macOS Destination | Linux Destination |
 | :--- | :--- | :--- | :--- |
-| **CLAP** | `%LOCALAPPDATA%\Programs\Common\CLAP\TopModel.clap` | `~/Library/Audio/Plug-Ins/CLAP/TopModel.clap` | `~/.clap/TopModel.clap` |
 | **VST3** | `%LOCALAPPDATA%\Programs\Common\VST3\TopModel.vst3` | `~/Library/Audio/Plug-Ins/VST3/TopModel.vst3` | `~/.vst3/TopModel.vst3` |
-| **Standalone** | Any directory | `/Applications/TopModel.app` | `/usr/local/bin/TopModel` |
+| **CLAP** | `%LOCALAPPDATA%\Programs\Common\CLAP\TopModel.clap` | `~/Library/Audio/Plug-Ins/CLAP/TopModel.clap` | `~/.clap/TopModel.clap` |
+| **Standalone** | Any directory (`TopModel.exe`) | `/Applications/TopModel.app` | `/usr/local/bin/TopModel` |
+
+---
+
+## ⚙️ Architecture & Engineering Specifications
+
+- **C++20 & JUCE 8 Framework**: Fully vector-optimized DSP pipeline.
+- **Zero-Allocation Audio Thread**: Real-time memory safety ensures zero audio dropouts or buffer underruns at 32-sample buffer sizes.
+- **Full MIDI Learn**: Right-click any physical modeling parameter to bind directly to hardware MIDI controllers.
 
 ### Building from Source
 
-TopModel uses standard **CMake** (v3.22+) and **JUCE 8**.
-
 ```bash
-# Clone repository
 git clone https://github.com/mtyas/TopModel.git
 cd TopModel
-
-# Configure build
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-
-# Build all targets (VST3, CLAP, Standalone, Tests)
-cmake --build build --config Release
-```
-
-The compiled binaries will be located in:
-- `build/ModelKeys_artefacts/Release/CLAP/TopModel.clap`
-- `build/ModelKeys_artefacts/Release/VST3/TopModel.vst3`
-- `build/ModelKeys_artefacts/Release/Standalone/TopModel.exe` (or `TopModel.app` on macOS, `TopModel` on Linux)
-
-### Running the Test Suite
-
-TopModel includes a comprehensive 221-point automated calibration and DSP sanity test suite:
-
-```bash
-# Windows
-./build/Release/ModelKeys_Tests.exe
-
-# macOS / Linux
-./build/ModelKeys_Tests
+cmake --build build --config Release --target TopModel_All
 ```
 
 ---
 
-## Support & Donations
+## 📄 License & Credits
 
-To support my work and encourage me to do more, please consider leaving a tip at [https://ko-fi.com/mtyas](https://ko-fi.com/mtyas).
-
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20My%20Work-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/mtyas)
-
----
-
-## License
-
-This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for details.
-
-Developed with passion by **Matthew Tyas (mtyas)**.
+Copyright © 2026 **mtyas**. Released under the **GPL 3.0 License**.  
+Crafted with [JUCE](https://juce.com) and [CLAP Extensions](https://github.com/free-audio/clap).

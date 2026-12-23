@@ -1042,6 +1042,99 @@ int main()
         passedTests++;
     }
 
+    // TEST 20: Sample-accurate MIDI
+    std::cout << "\n[TEST 20] Testing Sample-Accurate Note Timing..." << std::endl;
+    totalTests++;
+    {
+        auto onsetFor = [&](int offset)
+        {
+            ModelKeys::PluginProcessor fresh;
+            fresh.prepareToPlay(sampleRate, blockSize);
+            juce::AudioBuffer<float> out(2, blockSize);
+            juce::MidiBuffer m;
+            fresh.processBlock(out, m);
+            m.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), offset);
+            fresh.processBlock(out, m);
+            for (int i = 0; i < blockSize; ++i)
+                if (std::abs(out.getSample(0, i)) > 1.0e-7f)
+                    return i;
+            return -1;
+        };
+        const int at0 = onsetFor(0), at100 = onsetFor(100), at300 = onsetFor(300);
+        if (at0 >= 0 && at100 - at0 == 100 && at300 - at0 == 300)
+        {
+            std::cout << "  ✓ Notes start on their exact sample (" << at0 << ", " << at100 << ", " << at300 << ")." << std::endl;
+            passedTests++;
+        }
+        else
+            std::cerr << "  ✗ Note onsets " << at0 << ", " << at100 << ", " << at300 << " do not follow their MIDI offsets." << std::endl;
+    }
+
+    // TEST 21: Lowering polyphony must not leave notes hanging
+    std::cout << "\n[TEST 21] Testing Polyphony Changes While Notes Are Held..." << std::endl;
+    totalTests++;
+    {
+        ModelKeys::VoiceManager vm;
+        vm.prepare(sampleRate, blockSize);
+        vm.setPolyphony(8);
+        auto hit = [&](int note)
+        {
+            vm.noteOn(note, 0.8f, ModelKeys::ExciterType::Strike, 0.5f, 0.2f, 0.5f, 0.5f, 0.5f, 0.35f, 0.35f, 0.6f, 25.0f,
+                      ModelKeys::ResonatorType::String, 3.0f, 0.65f, 0.1f, 0.85f, 7.0f, 60.0f, 0.3f, 0.5f,
+                      ModelKeys::PickupType::Electromagnetic, 0.3f, 0.6f);
+        };
+        for (int n = 0; n < 8; ++n) hit(48 + n * 3);
+        vm.setPolyphony(2);
+        for (int n = 0; n < 8; ++n) vm.noteOff(48 + n * 3);
+        vm.setPolyphony(8);
+        int hanging = 0;
+        for (const auto& v : vm.getVoices())
+            if (v.isActive() && !v.isReleasing()) ++hanging;
+        if (hanging == 0)
+        {
+            std::cout << "  ✓ No notes left hanging." << std::endl;
+            passedTests++;
+        }
+        else
+            std::cerr << "  ✗ " << hanging << " notes left hanging." << std::endl;
+    }
+
+    // TEST 22: MIDI learn
+    std::cout << "\n[TEST 22] Testing MIDI Learn..." << std::endl;
+    totalTests++;
+    {
+        ModelKeys::PluginProcessor fresh;
+        fresh.prepareToPlay(sampleRate, blockSize);
+        auto& learn = fresh.getMidiLearnManager();
+        auto& bright = *fresh.getAPVTS().getRawParameterValue("brightness");
+        juce::AudioBuffer<float> out(2, blockSize);
+        auto sendCC = [&](int cc, int value)
+        {
+            juce::MidiBuffer m;
+            m.addEvent(juce::MidiMessage::controllerEvent(1, cc, value), 0);
+            fresh.processBlock(out, m);
+        };
+        const int previous = learn.getCCForParameter("brightness");
+        learn.setTargetParameter("brightness");
+        learn.setLearnActive(true);
+        sendCC(21, 64);
+        const bool learned = learn.getCCForParameter("brightness") == 21 && !learn.getLearnActive();
+        sendCC(21, 127);
+        const float high = bright.load();
+        sendCC(21, 0);
+        const float low = bright.load();
+        learn.clearParameter("brightness");
+        const bool cleared = learn.getCCForParameter("brightness") == -1;
+        if (previous >= 0) learn.assignCC(previous, "brightness");
+        if (learned && high > 0.99f && low < 0.01f && cleared)
+        {
+            std::cout << "  ✓ Learn, control and clear all work." << std::endl;
+            passedTests++;
+        }
+        else
+            std::cerr << "  ✗ MIDI learn failed (learned " << learned << ", high " << high << ", low " << low << ", cleared " << cleared << ")." << std::endl;
+    }
+
     std::cout << "\n=================================================" << std::endl;
     std::cout << "CALIBRATION TEST RESULTS: " << passedTests << " / " << totalTests << " PASSED" << std::endl;
     std::cout << "=================================================" << std::endl;

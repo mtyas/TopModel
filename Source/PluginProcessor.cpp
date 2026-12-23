@@ -188,6 +188,10 @@ namespace ModelKeys
           presetManager(apvts, undoManager),
           midiLearnManager(apvts)
     {
+        #define MODELKEYS_CACHE(id) raw.id = apvts.getRawParameterValue(#id); jassert(raw.id != nullptr);
+        MODELKEYS_RAW_PARAMS(MODELKEYS_CACHE)
+        #undef MODELKEYS_CACHE
+
         presetManager.initialize();
     }
 
@@ -203,7 +207,11 @@ namespace ModelKeys
     bool PluginProcessor::acceptsMidi() const { return true; }
     bool PluginProcessor::producesMidi() const { return false; }
     bool PluginProcessor::isMidiEffect() const { return false; }
-    double PluginProcessor::getTailLengthSeconds() const { return 3.0; }
+    double PluginProcessor::getTailLengthSeconds() const
+    {
+        // Longest ring-out: a held-pedal note at full decay plus the reverb
+        return static_cast<double>(raw.decayTime->load()) + 6.0;
+    }
 
     int PluginProcessor::getNumPrograms()
     {
@@ -235,7 +243,6 @@ namespace ModelKeys
 
     void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     {
-        juce::FloatVectorOperations::disableDenormalisedNumberSupport();
         voiceManager.prepare(sampleRate, samplesPerBlock);
     }
 
@@ -266,54 +273,54 @@ namespace ModelKeys
         keyboardState.processNextMidiBuffer(midiMessages, 0, numSamples, true);
 
         // 2. Read parameters from APVTS
-        const auto excType = static_cast<ExciterType>(static_cast<int>(*apvts.getRawParameterValue("exciterType")));
-        const float hardness = *apvts.getRawParameterValue("hardness");
-        const float contactPos = *apvts.getRawParameterValue("contactPos");
-        const float stiffness = *apvts.getRawParameterValue("stiffness");
-        const float bowSpeed = *apvts.getRawParameterValue("bowSpeed");
-        const float bowForce = *apvts.getRawParameterValue("bowForce");
-        const float strikeClick = *apvts.getRawParameterValue("strikeClick");
-        const float rosinGrit = *apvts.getRawParameterValue("rosinGrit");
-        const float particleDensity = *apvts.getRawParameterValue("particleDensity");
-        const float particleScatter = *apvts.getRawParameterValue("particleScatter");
+        const auto excType = static_cast<ExciterType>(static_cast<int>(*raw.exciterType));
+        const float hardness = *raw.hardness;
+        const float contactPos = *raw.contactPos;
+        const float stiffness = *raw.stiffness;
+        const float bowSpeed = *raw.bowSpeed;
+        const float bowForce = *raw.bowForce;
+        const float strikeClick = *raw.strikeClick;
+        const float rosinGrit = *raw.rosinGrit;
+        const float particleDensity = *raw.particleDensity;
+        const float particleScatter = *raw.particleScatter;
 
-        const auto resType = static_cast<ResonatorType>(static_cast<int>(*apvts.getRawParameterValue("resonatorType")));
-        const float decayTime = *apvts.getRawParameterValue("decayTime");
-        const float brightness = *apvts.getRawParameterValue("brightness");
-        const float inharmonicity = *apvts.getRawParameterValue("inharmonicity");
-        const float damperRelease = *apvts.getRawParameterValue("damperRelease");
-        const float pitchDropAmount = *apvts.getRawParameterValue("pitchDropAmount");
-        const float pitchDropDecay = *apvts.getRawParameterValue("pitchDropDecay");
-        const float beatingBloom = *apvts.getRawParameterValue("beatingBloom");
-        const float materialBalance = *apvts.getRawParameterValue("materialBalance");
+        const auto resType = static_cast<ResonatorType>(static_cast<int>(*raw.resonatorType));
+        const float decayTime = *raw.decayTime;
+        const float brightness = *raw.brightness;
+        const float inharmonicity = *raw.inharmonicity;
+        const float damperRelease = *raw.damperRelease;
+        const float pitchDropAmount = *raw.pitchDropAmount;
+        const float pitchDropDecay = *raw.pitchDropDecay;
+        const float beatingBloom = *raw.beatingBloom;
+        const float materialBalance = *raw.materialBalance;
 
-        const auto bodyType = static_cast<BodyType>(static_cast<int>(*apvts.getRawParameterValue("bodyType")));
-        const float bodySize = *apvts.getRawParameterValue("bodySize");
-        const float bodyResonance = *apvts.getRawParameterValue("bodyResonance");
-        const float bodyMix = *apvts.getRawParameterValue("bodyMix");
+        const auto bodyType = static_cast<BodyType>(static_cast<int>(*raw.bodyType));
+        const float bodySize = *raw.bodySize;
+        const float bodyResonance = *raw.bodyResonance;
+        const float bodyMix = *raw.bodyMix;
 
-        const auto pkType = static_cast<PickupType>(static_cast<int>(*apvts.getRawParameterValue("pickupType")));
-        const float pickupPos = *apvts.getRawParameterValue("pickupPos");
-        const float pickupDrive = *apvts.getRawParameterValue("pickupDrive");
-        const float pickupTone = *apvts.getRawParameterValue("pickupTone");
+        const auto pkType = static_cast<PickupType>(static_cast<int>(*raw.pickupType));
+        const float pickupPos = *raw.pickupPos;
+        const float pickupDrive = *raw.pickupDrive;
+        const float pickupTone = *raw.pickupTone;
 
-        const auto preMode = static_cast<PreampType>(static_cast<int>(*apvts.getRawParameterValue("preampMode")));
-        const float preampDrive = *apvts.getRawParameterValue("preampDrive");
-        const float preampTone = *apvts.getRawParameterValue("preampTone");
-        const float preampLevel = *apvts.getRawParameterValue("preampLevel");
+        const auto preMode = static_cast<PreampType>(static_cast<int>(*raw.preampMode));
+        const float preampDrive = *raw.preampDrive;
+        const float preampTone = *raw.preampTone;
+        const float preampLevel = *raw.preampLevel;
 
-        const auto modMode = static_cast<ChorusTremolo::Mode>(static_cast<int>(*apvts.getRawParameterValue("chorusTremoloMode")));
-        const float modRate = *apvts.getRawParameterValue("chorusRate");
-        const float modDepth = *apvts.getRawParameterValue("chorusDepth");
-        const float modMix = *apvts.getRawParameterValue("chorusMix");
+        const auto modMode = static_cast<ChorusTremolo::Mode>(static_cast<int>(*raw.chorusTremoloMode));
+        const float modRate = *raw.chorusRate;
+        const float modDepth = *raw.chorusDepth;
+        const float modMix = *raw.chorusMix;
 
-        const auto revType = static_cast<PlateReverb::Type>(static_cast<int>(*apvts.getRawParameterValue("reverbType")));
-        const float revSize = *apvts.getRawParameterValue("reverbSize");
-        const float revDamp = *apvts.getRawParameterValue("reverbDamp");
-        const float revMix = *apvts.getRawParameterValue("reverbMix");
+        const auto revType = static_cast<PlateReverb::Type>(static_cast<int>(*raw.reverbType));
+        const float revSize = *raw.reverbSize;
+        const float revDamp = *raw.reverbDamp;
+        const float revMix = *raw.reverbMix;
 
-        const int polyphony = static_cast<int>(*apvts.getRawParameterValue("polyphony"));
-        const float masterGain = *apvts.getRawParameterValue("masterGain");
+        const int polyphony = static_cast<int>(*raw.polyphony);
+        const float masterGain = *raw.masterGain;
 
         // 3. Configure voice manager subsystems
         voiceManager.setPolyphony(polyphony);
@@ -322,10 +329,21 @@ namespace ModelKeys
         voiceManager.configureChorusTremolo(modMode, modRate, modDepth, modMix);
         voiceManager.configureReverb(revType, revSize, revDamp, revMix);
 
-        // 4. Handle incoming MIDI events
+        // 4. Handle incoming MIDI events, rendering up to each one so timing is sample-accurate
+        float* leftChannel = buffer.getWritePointer(0);
+        float* rightChannel = buffer.getWritePointer(1);
+        int rendered = 0;
+
         for (const auto metadata : midiMessages)
         {
             const auto msg = metadata.getMessage();
+
+            const int eventPos = juce::jlimit(rendered, numSamples, metadata.samplePosition);
+            if (eventPos > rendered)
+            {
+                voiceManager.processBlock(leftChannel + rendered, rightChannel + rendered, eventPos - rendered, masterGain);
+                rendered = eventPos;
+            }
 
             // Check MIDI learn dispatcher first
             if (midiLearnManager.handleMidiMessage(msg))
@@ -360,6 +378,7 @@ namespace ModelKeys
                 {
                     // MIDI CC 64: Damper / Sustain Pedal
                     voiceManager.setSustainPedal(msg.getControllerValue() >= 64, damperRelease);
+                    voiceManager.configureBody(bodyType, bodySize, bodyResonance, bodyMix);
                 }
                 else if (msg.getControllerNumber() == 1)
                 {
@@ -376,11 +395,9 @@ namespace ModelKeys
             }
         }
 
-        // 5. Render audio
-        float* leftChannel = buffer.getWritePointer(0);
-        float* rightChannel = buffer.getWritePointer(1);
-
-        voiceManager.processBlock(leftChannel, rightChannel, numSamples, masterGain);
+        // 5. Render the rest of the block
+        if (rendered < numSamples)
+            voiceManager.processBlock(leftChannel + rendered, rightChannel + rendered, numSamples - rendered, masterGain);
 
         // 6. Update peak meters for GUI
         float peakL = buffer.getMagnitude(0, 0, numSamples);

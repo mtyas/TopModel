@@ -92,9 +92,11 @@ namespace ModelKeys
             modWheelAmount = modWheel;
 
             // High-quality per-note pseudo-random seed (deterministic & thread-safe)
-            static uint32_t sessionCounter = 0x1A2B3C4Du;
-            sessionCounter += 0x6D2B79F5u;
-            uint32_t seed = static_cast<uint32_t>(note) * 1973u + static_cast<uint32_t>(vel * 1000.0f) * 9277u + sessionCounter;
+            // (kept per voice: a shared static would be a data race between plugin instances
+            // and would make every bounce come out slightly different)
+            noteSeed += 0x6D2B79F5u;
+            uint32_t seed = static_cast<uint32_t>(note) * 1973u + static_cast<uint32_t>(vel * 1000.0f) * 9277u + noteSeed;
+            if (seed == 0) seed = 0x1A2B3C4Du;
             auto nextRnd = [&seed]() -> float {
                 seed ^= seed << 13;
                 seed ^= seed >> 17;
@@ -137,6 +139,8 @@ namespace ModelKeys
             // Setup pickup
             pickup.configure(pkType, pickupDrive, pickupTone);
         }
+
+        void setNoteSeed(uint32_t seed) noexcept { noteSeed = seed; }
 
         void setPitchBendFactor(float factor) noexcept
         {
@@ -250,6 +254,7 @@ namespace ModelKeys
         int midiNote = -1;
         float velocity = 0.0f;
         uint64_t age = 0;
+        uint32_t noteSeed = 0x1A2B3C4Du;
         int releaseCounter = 0;
         float contactVelocityFeedback = 0.0f;
 

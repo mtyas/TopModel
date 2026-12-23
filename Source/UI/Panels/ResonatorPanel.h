@@ -65,7 +65,7 @@ namespace ModelKeys
         void parameterChanged(const juce::String& parameterID, float newValue) override
         {
             juce::ignoreUnused(parameterID, newValue);
-            juce::MessageManager::callAsync([this]() { updateControls(); });
+            juce::MessageManager::callAsync([safe = juce::Component::SafePointer<ResonatorPanel>(this)]() { if (safe != nullptr) safe->updateControls(); });
         }
 
         void updateControls()

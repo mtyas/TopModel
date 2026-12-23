@@ -21,8 +21,12 @@ namespace ModelKeys
         {
             juce::ignoreUnused(samplesPerBlock);
             fs = sampleRate > 0.0 ? sampleRate : 44100.0;
+            uint32_t seed = 0x1A2B3C4Du;
             for (auto& v : voices)
+            {
+                v.setNoteSeed(seed += 0x6D2B79F5u);
                 v.prepare(fs);
+            }
 
             bodyL.prepare(fs);
             bodyR.prepare(fs);
@@ -51,7 +55,12 @@ namespace ModelKeys
 
         void setPolyphony(int maxVoices)
         {
-            polyphonyLimit = std::clamp(maxVoices, 1, MAX_VOICES);
+            const int newLimit = std::clamp(maxVoices, 1, MAX_VOICES);
+            // Voices above the limit are no longer rendered or released, so silence them now;
+            // otherwise they would come back as stuck notes when the limit is raised again
+            for (int i = newLimit; i < polyphonyLimit; ++i)
+                voices[i].reset();
+            polyphonyLimit = newLimit;
         }
 
         void setPitchBend(float semitones)

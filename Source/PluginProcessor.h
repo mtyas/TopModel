@@ -13,6 +13,16 @@
 #define HAS_CLAP_EXTENSIONS 0
 #endif
 
+// Every parameter the audio thread reads; the pointers are looked up once, in the constructor
+#define MODELKEYS_RAW_PARAMS(X) \
+    X(exciterType) X(hardness) X(contactPos) X(stiffness) X(bowSpeed) X(bowForce) \
+    X(strikeClick) X(rosinGrit) X(particleDensity) X(particleScatter) X(resonatorType) X(decayTime) \
+    X(brightness) X(inharmonicity) X(damperRelease) X(pitchDropAmount) X(pitchDropDecay) X(beatingBloom) \
+    X(materialBalance) X(bodyType) X(bodySize) X(bodyResonance) X(bodyMix) X(pickupType) \
+    X(pickupPos) X(pickupDrive) X(pickupTone) X(preampMode) X(preampDrive) X(preampTone) \
+    X(preampLevel) X(chorusTremoloMode) X(chorusRate) X(chorusDepth) X(chorusMix) X(reverbType) \
+    X(reverbSize) X(reverbDamp) X(reverbMix) X(polyphony) X(masterGain)
+
 namespace ModelKeys
 {
     class PluginProcessor : public juce::AudioProcessor
@@ -64,6 +74,14 @@ namespace ModelKeys
 
     private:
         static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+        struct RawParams
+        {
+            #define MODELKEYS_DECLARE(id) std::atomic<float>* id = nullptr;
+            MODELKEYS_RAW_PARAMS(MODELKEYS_DECLARE)
+            #undef MODELKEYS_DECLARE
+        };
+        RawParams raw;
 
         juce::UndoManager undoManager;
         juce::AudioProcessorValueTreeState apvts;

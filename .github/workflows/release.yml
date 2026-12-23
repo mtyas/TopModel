@@ -122,6 +122,18 @@ jobs:
           Copy-Item -Path docs/images -Destination staging/TopModel/docs/ -Recurse
           Compress-Archive -Path staging/TopModel -DestinationPath TopModel-Windows.zip
 
+      - name: Sign for local use (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Ad-hoc signature over each whole bundle (free, not notarised). Without it the bundles leave the
+          # build unsigned or with a broken signature, which macOS reports as "damaged"
+          find build -path '*_artefacts*' \( -name '*.vst3' -o -name '*.clap' -o -name '*.component' -o -name '*.app' \) -prune -print0 |
+            while IFS= read -r -d '' b; do
+              codesign --force --deep --sign - "$b"
+              codesign --verify --strict "$b"
+            done
+
       - name: Package Binaries (macOS)
         if: runner.os == 'macOS'
         run: |

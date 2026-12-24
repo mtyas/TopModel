@@ -44,6 +44,11 @@ namespace ModelKeys
 
         void applyPresetToAPVTS(const Preset& preset);
 
+        // The recorded body lives in the state beside the parameters
+        static constexpr const char* bodyRecordingProperty = "bodyRecording";
+        static constexpr const char* bodyRecordingNameProperty = "bodyRecordingName";
+        void setBodyRecording(const juce::String& data, const juce::String& name);
+
     private:
         void refreshPresetList();
         juce::File getUserPresetDirectory();

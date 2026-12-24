@@ -73,6 +73,10 @@ namespace ModelKeys
         VoiceManager& getVoiceManager() noexcept { return voiceManager; }
         NoteTuning& getTuning() noexcept { return tuning; }
         bool hasAudioInput() const { return getBusCount(true) > 0 && getBus(true, 0)->isEnabled(); }
+        /** A recording for the body (see BodyRecording); part of projects, presets and undo. Empty text removes it */
+        static const juce::Identifier bodyRecordingId, bodyRecordingNameId;
+        void setBodyRecording(const juce::String& data, const juce::String& name);
+        juce::String getBodyRecordingName() const { return apvts.state.getProperty(bodyRecordingNameId).toString(); }
         void projectChanged() { updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); }
 
         float getMeterLevelL() const noexcept { return meterL.load(); }
@@ -82,6 +86,19 @@ namespace ModelKeys
         juce::MidiKeyboardState& getKeyboardState() noexcept { return keyboardState; }
 
     private:
+        // Undo, presets and projects change the recording in the state; the knobs reshape it a few times a second
+        struct BodyRecordingLoader : juce::ValueTree::Listener, juce::Timer
+        {
+            explicit BodyRecordingLoader(PluginProcessor& p) : owner(p) { owner.apvts.state.addListener(this); }
+            ~BodyRecordingLoader() override { owner.apvts.state.removeListener(this); }
+            void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& id) override { if (id == bodyRecordingId) load(); }
+            void valueTreeRedirected(juce::ValueTree&) override { load(); }
+            void timerCallback() override { followKnobs(); }
+            void load();
+            void followKnobs();
+            PluginProcessor& owner;
+        };
+
         static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
         struct RawParams
@@ -95,6 +112,7 @@ namespace ModelKeys
         juce::UndoManager undoManager;
         juce::AudioProcessorValueTreeState apvts;
         VoiceManager voiceManager;
+        BodyRecordingLoader bodyRecordingLoader { *this };
         PresetManager presetManager;
         MidiLearnManager midiLearnManager;
         ABCompare abCompare { *this, { MidiLearnManager::xmlTag } };

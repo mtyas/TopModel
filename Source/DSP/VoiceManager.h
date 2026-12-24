@@ -2,6 +2,7 @@
 
 #include "Voice.h"
 #include "BodyModel.h"
+#include "BodyRecording.h"
 #include "FX/ChorusTremolo.h"
 #include "FX/PreampDrive.h"
 #include "FX/PlateReverb.h"
@@ -19,7 +20,6 @@ namespace ModelKeys
 
         void prepare(double sampleRate, int samplesPerBlock)
         {
-            juce::ignoreUnused(samplesPerBlock);
             fs = sampleRate > 0.0 ? sampleRate : 44100.0;
             uint32_t seed = 0x1A2B3C4Du;
             for (auto& v : voices)
@@ -30,6 +30,9 @@ namespace ModelKeys
 
             bodyL.prepare(fs);
             bodyR.prepare(fs);
+            bodyRecording.prepare(fs, samplesPerBlock);
+            for (auto& d : dry)
+                d.assign(static_cast<size_t>(std::max(1, samplesPerBlock)), 0.0f);
             chorusTremolo.prepare(fs);
             preamp.prepare(fs);
             reverb.prepare(fs);
@@ -55,6 +58,7 @@ namespace ModelKeys
 
             bodyL.reset();
             bodyR.reset();
+            bodyRecording.reset();
             chorusTremolo.reset();
             preamp.reset();
             reverb.reset();
@@ -389,13 +393,14 @@ namespace ModelKeys
         // Configure Body & FX
         void configureBody(BodyType type, float size, float resonance, float mix)
         {
-            currentBodyResonance = (type != BodyType::Off) ? resonance : 0.0f;
+            currentBodyResonance = (type != BodyType::Off || bodyRecording.isActive()) ? resonance : 0.0f;
             currentBodyMix = mix;
 
             // When sustain pedal is held, acoustic grand piano dampers lift across all 88 strings,
             // creating an authentic sympathetic resonance soundboard bloom
             const float effRes = sustainPedalDown ? std::min(1.0f, resonance * 1.15f + 0.05f) : resonance;
             const float effMix = sustainPedalDown ? std::min(1.0f, mix * 1.08f) : mix;
+            recordingMix = effMix;
             bodyL.configure(type, size, effRes, effMix);
             bodyR.configure(type, size, effRes, effMix);
         }
@@ -425,8 +430,31 @@ namespace ModelKeys
             reverb.configure(size, damping, mix, enabled);
         }
 
+        BodyRecording& getBodyRecording() noexcept { return bodyRecording; }
+
         // Render audio block
         void processBlock(float* leftOut, float* rightOut, int numSamples, float masterGain)
+        {
+            // Hosts may send more than they announced
+            for (const int largest = static_cast<int>(dry[0].size()); numSamples > 0;)
+            {
+                const int n = std::min(numSamples, largest);
+                if (n <= 0)
+                    return;
+                renderBlock(leftOut, rightOut, n, masterGain);
+                leftOut += n;
+                rightOut += n;
+                numSamples -= n;
+                if (input != nullptr)
+                    input += n;
+            }
+        }
+
+        int getActiveVoiceCount() const noexcept { return currentActiveVoiceCount; }
+        const std::array<Voice, MAX_VOICES>& getVoices() const noexcept { return voices; }
+
+    private:
+        void renderBlock(float* leftOut, float* rightOut, int numSamples, float masterGain)
         {
             // Sympathetic bridge coupling factor: active notes mutually drive each other through the soundboard
             // Doubled when sustain pedal lifts all dampers across the acoustic soundboard
@@ -477,12 +505,28 @@ namespace ModelKeys
                 const float targetPolyScale = (activeCount > 1) ? (1.0f / std::sqrt(static_cast<float>(activeCount))) : 1.0f;
                 // Slewed over ~35ms at 44.1kHz (alpha = 0.0015) to prevent instantaneous step jumps / clicks when voices finish releasing
                 smoothPolyScale += 0.0015f * (targetPolyScale - smoothPolyScale);
-                const float scaledL = voiceSumL * smoothPolyScale;
-                const float scaledR = voiceSumR * smoothPolyScale;
+                dry[0][static_cast<size_t>(s)] = voiceSumL * smoothPolyScale;
+                dry[1][static_cast<size_t>(s)] = voiceSumR * smoothPolyScale;
+            }
 
-                // Pass summed voices through stereo body acoustic resonator
-                float sampleL = bodyL.processSample(scaledL);
-                float sampleR = bodyR.processSample(scaledR);
+            // Pass summed voices through the body: the stereo acoustic resonator, or a recorded one
+            const float* dryL = dry[0].data();
+            const float* dryR = dry[1].data();
+            if (!bodyRecording.isActive() || bodyRecording.getAmount() < 1.0f)
+                for (int s = 0; s < numSamples; ++s)
+                {
+                    leftOut[s]  = bodyL.processSample(dryL[s]);
+                    rightOut[s] = bodyR.processSample(dryR[s]);
+                }
+            else
+                for (float* out : { leftOut, rightOut })
+                    std::fill(out, out + numSamples, 0.0f);
+            bodyRecording.process(dryL, dryR, leftOut, rightOut, numSamples, recordingMix);
+
+            for (int s = 0; s < numSamples; ++s)
+            {
+                float sampleL = leftOut[s];
+                float sampleR = rightOut[s];
 
                 // Preamp drive
                 preamp.process(sampleL, sampleR);
@@ -503,10 +547,6 @@ namespace ModelKeys
             }
         }
 
-        int getActiveVoiceCount() const noexcept { return currentActiveVoiceCount; }
-        const std::array<Voice, MAX_VOICES>& getVoices() const noexcept { return voices; }
-
-    private:
         static inline float softLimit(float x)
         {
             // Mathematically C1-continuous soft limiter:
@@ -562,6 +602,9 @@ namespace ModelKeys
         std::array<Voice, MAX_VOICES> voices;
         BodyModel bodyL;
         BodyModel bodyR;
+        BodyRecording bodyRecording;
+        std::array<std::vector<float>, 2> dry; // the strings before the body
+        float recordingMix = 0.85f;
         PreampDrive preamp;
         ChorusTremolo chorusTremolo;
         PlateReverb reverb;

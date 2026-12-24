@@ -182,6 +182,7 @@ Couples the modal resonators to a resonant physical cavity or soundboard:
 - **Body Size**: Scales the formant resonant frequencies ($0.5\times$ to $2.5\times$).
 - **Body Resonance**: Q-factor / sharpness of body cavity modes.
 - **Body Mix**: Wet/dry balance of acoustic body resonance.
+- **LOAD...**: Uses a recording as the body instead: tap a guitar, a cabinet or a bucket, record it, and load the file (WAV, AIFF, FLAC or OGG; the first 2 seconds from the hit are used), or drop the file on the panel. Impulse responses work too. **Size** then makes the body larger and lower or smaller and higher, **Resonance** sets how long it rings (all the way up: as recorded), and **Body Mix** how much of it you hear. The recording is saved inside your project and presets, so the file isn't needed afterwards. **REMOVE** goes back to the modelled body, and so does choosing a preset without a recording.
 
 ### Pickup Transduction
 

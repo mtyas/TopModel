@@ -237,6 +237,33 @@ namespace ModelKeys
         presetManager.initialize();
     }
 
+    const juce::Identifier PluginProcessor::bodyRecordingId { PresetManager::bodyRecordingProperty };
+    const juce::Identifier PluginProcessor::bodyRecordingNameId { PresetManager::bodyRecordingNameProperty };
+
+    void PluginProcessor::setBodyRecording(const juce::String& data, const juce::String& name)
+    {
+        undoManager.beginNewTransaction("Body recording");
+        presetManager.setBodyRecording(data, name);
+        projectChanged();
+    }
+
+    void PluginProcessor::BodyRecordingLoader::load()
+    {
+        followKnobs();
+        auto& recording = owner.voiceManager.getBodyRecording();
+        recording.setData(owner.apvts.state.getProperty(bodyRecordingId).toString());
+        if (recording.isActive())
+            startTimerHz(15);
+        else
+            stopTimer();
+    }
+
+    void PluginProcessor::BodyRecordingLoader::followKnobs()
+    {
+        if (owner.raw.bodySize != nullptr && owner.raw.bodyResonance != nullptr)
+            owner.voiceManager.getBodyRecording().setShape(*owner.raw.bodySize, *owner.raw.bodyResonance);
+    }
+
     PluginProcessor::~PluginProcessor()
     {
     }
@@ -285,6 +312,7 @@ namespace ModelKeys
 
     void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     {
+        bodyRecordingLoader.followKnobs();
         voiceManager.prepare(sampleRate, samplesPerBlock);
         inputMono.assign(static_cast<size_t>(std::max(1, samplesPerBlock)), 0.0f);
         mpe.reset();

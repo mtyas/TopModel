@@ -128,6 +128,9 @@ Pre-compiled production binary releases are available from the [**Releases Page*
 
 - **C++20 & JUCE 8 Framework**: Fully vector-optimized DSP pipeline.
 - **Zero-Allocation Audio Thread**: Real-time memory safety ensures zero audio dropouts or buffer underruns at 32-sample buffer sizes.
+- **Played like the real thing**: One string per key that you can strike again while it rings, half-pedalling, sostenuto and soft pedals, release velocity, rolls and strumming.
+- **MPE and Microtuning**: Bend, pressure and strike position for every key, Scala files and MTS-ESP.
+- **Audio Input**: Send any sound to the sidechain and let it shake the strings you hold.
 - **Full MIDI Learn**: Right-click any physical modeling parameter to bind directly to hardware MIDI controllers.
 
 ### Building from Source

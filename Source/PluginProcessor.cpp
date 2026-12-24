@@ -179,15 +179,40 @@ namespace ModelKeys
             juce::ParameterID { "masterGain", 1 }, "Master Volume",
             juce::NormalisableRange<float>(0.0f, 1.5f, 0.01f), 0.85f));
 
+        // Playing. New parameters go at the end so that automation in old projects keeps its place.
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "rollRate", 2 }, "Roll Rate",
+            juce::NormalisableRange<float>(0.0f, 24.0f, 0.1f), 0.0f,
+            juce::AudioParameterFloatAttributes().withLabel("Hz").withStringFromValueFunction([](float v, int) { return v < 0.05f ? juce::String("Off") : juce::String(v, 1) + " Hz"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "strumTime", 2 }, "Strum",
+            juce::NormalisableRange<float>(0.0f, 150.0f, 1.0f), 0.0f,
+            juce::AudioParameterFloatAttributes().withLabel("ms").withStringFromValueFunction([](float v, int) { return v < 0.5f ? juce::String("Off") : juce::String(juce::roundToInt(v)) + " ms"; })));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID { "inputMode", 2 }, "Audio Input",
+            juce::StringArray { "Off", "With the Exciter", "Instead of the Exciter" }, 0));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "inputLevel", 2 }, "Audio Input Level",
+            juce::NormalisableRange<float>(0.0f, 2.0f, 0.01f), 1.0f));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { "mpe", 2 }, "MPE", false));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { "mpeBend", 2 }, "MPE Bend Range", 1, 96, 48));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { "bendRange", 2 }, "Bend Range", 1, 24, 2));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "aftertouch", 2 }, "Aftertouch",
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
+
         return { params.begin(), params.end() };
     }
 
     PluginProcessor::PluginProcessor()
-        : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+        : AudioProcessor(BusesProperties()
+              .withInput("Exciter Input", juce::AudioChannelSet::stereo(), false)
+              .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
           apvts(*this, &undoManager, "Parameters", createParameterLayout()),
           presetManager(apvts, undoManager),
           midiLearnManager(apvts)
     {
+        midiLearnManager.onChange = [this] { projectChanged(); };
         #define MODELKEYS_CACHE(id) raw.id = apvts.getRawParameterValue(#id); jassert(raw.id != nullptr);
         MODELKEYS_RAW_PARAMS(MODELKEYS_CACHE)
         #undef MODELKEYS_CACHE
@@ -244,6 +269,8 @@ namespace ModelKeys
     void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     {
         voiceManager.prepare(sampleRate, samplesPerBlock);
+        inputMono.assign(static_cast<size_t>(std::max(1, samplesPerBlock)), 0.0f);
+        mpe.reset();
     }
 
     void PluginProcessor::releaseResources()
@@ -256,7 +283,8 @@ namespace ModelKeys
         // Stereo output only
         if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
             return false;
-        return true;
+        const auto in = layouts.getMainInputChannelSet();
+        return in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
     }
 
     void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
@@ -265,6 +293,21 @@ namespace ModelKeys
 
         const int numSamples = buffer.getNumSamples();
         if (numSamples == 0) return;
+
+        // The audio input shares the output's buffer, so keep a mono copy before clearing it.
+        // A host may send more samples than it announced; those get no input.
+        const int inputMode = static_cast<int>(*raw.inputMode);
+        const bool useInput = inputMode > 0 && hasAudioInput() && numSamples <= static_cast<int>(inputMono.size());
+        if (useInput)
+        {
+            const auto in = getBusBuffer(buffer, true, 0);
+            juce::FloatVectorOperations::copy(inputMono.data(), in.getReadPointer(0), numSamples);
+            if (in.getNumChannels() > 1)
+            {
+                juce::FloatVectorOperations::add(inputMono.data(), in.getReadPointer(1), numSamples);
+                juce::FloatVectorOperations::multiply(inputMono.data(), 0.5f, numSamples);
+            }
+        }
 
         // Clear output buffer
         buffer.clear();
@@ -322,8 +365,18 @@ namespace ModelKeys
         const int polyphony = static_cast<int>(*raw.polyphony);
         const float masterGain = *raw.masterGain;
 
+        NoteSettings settings { excType, hardness, contactPos, stiffness, bowSpeed, bowForce,
+                                strikeClick, rosinGrit, particleDensity, particleScatter,
+                                resType, decayTime, brightness, inharmonicity, pickupPos,
+                                pitchDropAmount, pitchDropDecay, beatingBloom, materialBalance,
+                                pkType, pickupDrive, pickupTone };
+        settings.silentStrike = inputMode == 2;
+        mpe.configure(*raw.mpe > 0.5f, *raw.mpeBend, *raw.bendRange);
+        tuning.update();
+
         // 3. Configure voice manager subsystems
         voiceManager.setPolyphony(polyphony);
+        voiceManager.configurePlaying(*raw.rollRate >= 0.05f ? raw.rollRate->load() : 0.0f, *raw.strumTime * 0.001f);
         voiceManager.configureBody(bodyType, bodySize, bodyResonance, bodyMix);
         voiceManager.configurePreamp(preMode, preampDrive, preampTone, preampLevel);
         voiceManager.configureChorusTremolo(modMode, modRate, modDepth, modMix);
@@ -341,8 +394,16 @@ namespace ModelKeys
             const int eventPos = juce::jlimit(rendered, numSamples, metadata.samplePosition);
             if (eventPos > rendered)
             {
+                voiceManager.setInput(useInput ? inputMono.data() + rendered : nullptr, *raw.inputLevel);
                 voiceManager.processBlock(leftChannel + rendered, rightChannel + rendered, eventPos - rendered, masterGain);
                 rendered = eventPos;
+            }
+
+            if (mpe.handle(msg))
+            {
+                const auto& e = mpe.get(msg.getChannel());
+                voiceManager.setNoteExpression(msg.getChannel(), e.bendSemitones, e.pressure);
+                continue;
             }
 
             // Check MIDI learn dispatcher first
@@ -353,20 +414,23 @@ namespace ModelKeys
 
             if (msg.isNoteOn() && msg.getVelocity() > 0)
             {
-                voiceManager.noteOn(msg.getNoteNumber(), msg.getFloatVelocity(),
-                                    excType, hardness, contactPos, stiffness,
-                                    bowSpeed, bowForce,
-                                    strikeClick, rosinGrit,
-                                    particleDensity, particleScatter,
-                                    resType, decayTime, brightness, inharmonicity,
-                                    pickupPos,
-                                    pitchDropAmount, pitchDropDecay,
-                                    beatingBloom, materialBalance,
-                                    pkType, pickupDrive, pickupTone);
+                if (!tuning.isNoteUsed(msg.getNoteNumber()))
+                    continue; // the keyboard map leaves this key silent
+                NotePlay play;
+                if (tuning.isActive())
+                    play.frequency = static_cast<float>(tuning.getFrequency(static_cast<float>(msg.getNoteNumber())));
+                if ((play.channel = mpe.noteChannel(msg)) > 1)
+                {
+                    const auto& e = mpe.get(play.channel);
+                    play.noteBend = e.bendSemitones;
+                    play.pressure = e.pressure;
+                    play.slide = e.slide;
+                }
+                voiceManager.noteOn(msg.getNoteNumber(), msg.getFloatVelocity(), settings, play);
             }
             else if (msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0))
             {
-                voiceManager.noteOff(msg.getNoteNumber(), msg.getFloatVelocity(), damperRelease);
+                voiceManager.noteOff(msg.getNoteNumber(), msg.isNoteOff() ? msg.getFloatVelocity() : 0.5f, damperRelease, mpe.noteChannel(msg));
             }
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {
@@ -377,9 +441,13 @@ namespace ModelKeys
                 if (msg.getControllerNumber() == 64)
                 {
                     // MIDI CC 64: Damper / Sustain Pedal
-                    voiceManager.setSustainPedal(msg.getControllerValue() >= 64, damperRelease);
+                    voiceManager.setSustainPedal(static_cast<float>(msg.getControllerValue()) / 127.0f, damperRelease);
                     voiceManager.configureBody(bodyType, bodySize, bodyResonance, bodyMix);
                 }
+                else if (msg.getControllerNumber() == 66)
+                    voiceManager.setSostenutoPedal(msg.getControllerValue() >= 64, damperRelease);
+                else if (msg.getControllerNumber() == 67)
+                    voiceManager.setSoftPedal(msg.getControllerValue() >= 64);
                 else if (msg.getControllerNumber() == 1)
                 {
                     // MIDI CC 1: Mod Wheel (Expressive singing vibrato)
@@ -389,13 +457,17 @@ namespace ModelKeys
             }
             else if (msg.isPitchWheel())
             {
-                // Pitch bend range +/- 2 semitones
                 const float bendNorm = static_cast<float>(msg.getPitchWheelValue() - 8192) / 8192.0f;
-                voiceManager.setPitchBend(bendNorm * 2.0f);
+                voiceManager.setPitchBend(bendNorm * mpe.getMasterBendRange());
             }
+            else if (msg.isChannelPressure())
+                voiceManager.setPressure(-1, *raw.aftertouch * static_cast<float>(msg.getChannelPressureValue()) / 127.0f);
+            else if (msg.isAftertouch())
+                voiceManager.setPressure(msg.getNoteNumber(), *raw.aftertouch * static_cast<float>(msg.getAfterTouchValue()) / 127.0f);
         }
 
         // 5. Render the rest of the block
+        voiceManager.setInput(useInput ? inputMono.data() + rendered : nullptr, *raw.inputLevel);
         if (rendered < numSamples)
             voiceManager.processBlock(leftChannel + rendered, rightChannel + rendered, numSamples - rendered, masterGain);
 
@@ -417,6 +489,8 @@ namespace ModelKeys
     {
         auto stateTree = apvts.copyState();
         std::unique_ptr<juce::XmlElement> xml(stateTree.createXml());
+        xml->createNewChildElement("Tuning")->setAttribute("data", tuning.toText());
+        xml->addChildElement(midiLearnManager.createXml().release());
         copyXmlToBinary(*xml, destData);
     }
 
@@ -425,6 +499,13 @@ namespace ModelKeys
         std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
         if (xmlState != nullptr && xmlState->hasTagName(apvts.state.getType()))
         {
+            // Projects from before these were saved keep the current tuning's default and this computer's MIDI map
+            const auto* savedTuning = xmlState->getChildByName("Tuning");
+            tuning.fromText(savedTuning != nullptr ? savedTuning->getStringAttribute("data") : juce::String());
+            if (const auto* map = xmlState->getChildByName(MidiLearnManager::xmlTag))
+                midiLearnManager.loadFromProject(*map);
+            xmlState->deleteAllChildElementsWithTagName("Tuning");
+            xmlState->deleteAllChildElementsWithTagName(MidiLearnManager::xmlTag);
             apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
         }
     }

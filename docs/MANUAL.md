@@ -65,6 +65,7 @@ The TopModel interface is arranged into clear logical layers:
   - Erasing a user preset deletes its XML file from disk.
   - Erasing a factory preset records its name in deleted_presets.txt, persistently removing it from the browser while leaving the base binary intact.
 - **MIDI LEARN Button**: When toggled ON, clicking any rotary knob primes it for MIDI CC mapping. Move any hardware MIDI controller knob to complete assignment.
+- **PLAY... Button**: Rolls, strumming, audio input, tuning, MPE and aftertouch (see section 10).
 - **UNDO / REDO Buttons**: Step backwards and forwards through parameter adjustments (also mapped to Ctrl+Z / Ctrl+Y).
 - **VOICES Selector**: Sets polyphony limit (Mono, 2, 4, 8, 12, or 16 voices).
 - **MASTER Volume & LED Meters**: Adjusts final plugin output gain with true peak LED indicators (green $\rightarrow$ amber $\rightarrow$ red clipping).
@@ -233,18 +234,37 @@ Converts mechanical vibration into an electrical audio signal:
 
 ## 10. MIDI Control, Sustain & Mod Wheel Dynamics
 
+- **One string per key**: Playing a key that still rings strikes the same string again, with whatever movement it has left. It doesn't start a second one.
+- **Letting go**: How fast you release a key sets how hard the damper lands, on keyboards that send release velocity.
 - **MIDI CC 64 (Sustain Pedal)**:
-  - Lifting the sustain pedal drops dampers onto all active notes.
+  - Continuous pedals work: from about a fifth of the way down the dampers start to lift, and from halfway they are clear. In between, notes die away more slowly.
+  - Pressing the pedal while a released note still rings catches it.
   - Holding the sustain pedal down lifts dampers across all 88 strings, boosting **Sympathetic Bridge Coupling by $3.2\times$** for a singing soundboard resonance.
+- **MIDI CC 66 (Sostenuto)**: Holds only the keys that are down when you press it.
+- **MIDI CC 67 (Soft Pedal)**: Softer felt and a lighter strike for the notes that follow.
 - **MIDI CC 1 (Mod Wheel)**:
   - Dynamically injects organic acoustic vibrato and micro-drift across all active modal resonators.
 - **Pitch Bend**:
+  - The range is set in **PLAY...** (2 semitones unless you change it).
   - Smoothly bends fundamental frequency in real time **during note sustain and decay** without clicks or mode resets.
 - **MIDI Learn**:
   - Click MIDI LEARN in the header bar.
   - Click any rotary knob on the interface.
   - Move a physical fader or knob on your hardware controller to bind CC instantly.
   - CC badges (e.g. CC74) appear automatically in the corner of mapped knobs.
+  - Mappings are saved in your project, and are also what new instances start with. Opening a project doesn't change what new instances start with.
+
+### The PLAY... Window
+
+- **Roll**: Strikes a held key again and again, up to 24 times a second, for marimba rolls and mandolin tremolo. Strokes alternate a little in strength and timing. It has no effect on the bow.
+- **Strum**: Spreads the notes of a chord by up to 150 ms each, in the order they arrive.
+- **Audio Input**: Sound sent to the plugin's sidechain shakes the strings of the keys you hold, together with the exciter or instead of it. Strings answer most to sound at their own pitch. Your DAW needs to route a track to TopModel's sidechain first.
+- **Aftertouch**: How much aftertouch presses the bow, or adds vibrato to other exciters.
+- **Bend Range**: Pitch wheel range in semitones.
+- **MPE**: For MPE keyboards. Each key has its own pitch bend (set **MPE Bend** to match your keyboard, usually 48) and pressure, and the slide position moves the strike point.
+- **Tuning**: Built-in scales, Scala files (.scl and .kbm) and MTS-ESP. The tuning is saved in your project.
+
+Roll, strum and the audio input are part of a preset. The keyboard settings and the tuning are not, so changing presets leaves them alone.
 
 ---
 

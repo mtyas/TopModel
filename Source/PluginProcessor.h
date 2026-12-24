@@ -5,6 +5,8 @@
 #include "DSP/VoiceManager.h"
 #include "Presets/PresetManager.h"
 #include "Midi/MidiLearnManager.h"
+#include "Midi/MpeInput.h"
+#include "Tuning/NoteTuning.h"
 
 #if __has_include(<clap-juce-extensions/clap-juce-extensions.h>)
 #include <clap-juce-extensions/clap-juce-extensions.h>
@@ -21,7 +23,8 @@
     X(materialBalance) X(bodyType) X(bodySize) X(bodyResonance) X(bodyMix) X(pickupType) \
     X(pickupPos) X(pickupDrive) X(pickupTone) X(preampMode) X(preampDrive) X(preampTone) \
     X(preampLevel) X(chorusTremoloMode) X(chorusRate) X(chorusDepth) X(chorusMix) X(reverbType) \
-    X(reverbSize) X(reverbDamp) X(reverbMix) X(polyphony) X(masterGain)
+    X(reverbSize) X(reverbDamp) X(reverbMix) X(polyphony) X(masterGain) \
+    X(rollRate) X(strumTime) X(inputMode) X(inputLevel) X(mpe) X(mpeBend) X(bendRange) X(aftertouch)
 
 namespace ModelKeys
 {
@@ -65,6 +68,9 @@ namespace ModelKeys
         PresetManager& getPresetManager() noexcept { return presetManager; }
         MidiLearnManager& getMidiLearnManager() noexcept { return midiLearnManager; }
         VoiceManager& getVoiceManager() noexcept { return voiceManager; }
+        NoteTuning& getTuning() noexcept { return tuning; }
+        bool hasAudioInput() const { return getBusCount(true) > 0 && getBus(true, 0)->isEnabled(); }
+        void projectChanged() { updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); }
 
         float getMeterLevelL() const noexcept { return meterL.load(); }
         float getMeterLevelR() const noexcept { return meterR.load(); }
@@ -89,6 +95,9 @@ namespace ModelKeys
         PresetManager presetManager;
         MidiLearnManager midiLearnManager;
         juce::MidiKeyboardState keyboardState;
+        MpeInput mpe;
+        NoteTuning tuning;
+        std::vector<float> inputMono;
 
         std::atomic<float> meterL { 0.0f };
         std::atomic<float> meterR { 0.0f };

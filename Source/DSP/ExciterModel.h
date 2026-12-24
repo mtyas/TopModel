@@ -43,6 +43,9 @@ namespace ModelKeys
             pitchBendFactor = std::clamp(factor, 0.25f, 4.0f);
         }
 
+        // Leaning into the key presses the bow harder; 1 is the force set by the knob
+        void setPressureScale(float scale) noexcept { pressureScale = scale; }
+
         void trigger(float noteFreq, float noteVelocity, ExciterType type,
                      float hardness, float position, float stiffness,
                      float bowSpeedParam, float bowForceParam,
@@ -278,7 +281,7 @@ namespace ModelKeys
 
                     // Effective bow speed and normal force scale with envelope and vibrato
                     const float effBowSpeed = bowSpeed * smoothEnv;
-                    const float normalForce = bowForce * (0.45f + 0.55f * velocity) * smoothEnv * vibForceMod;
+                    const float normalForce = bowForce * pressureScale * (0.45f + 0.55f * velocity) * smoothEnv * vibForceMod;
 
                     // String velocity at contact point: feedback modulates corner timing
                     const float scaledFeedback = std::clamp(resonatorVelocityFeedback * 0.12f, -1.5f, 1.5f);
@@ -415,6 +418,7 @@ namespace ModelKeys
         float dynamicHardnessVal = 0.5f;
         float bowSpeed = 0.5f;
         float bowForce = 0.5f;
+        float pressureScale = 1.0f;
         bool bowSlipping = false;
         float bowDisplacement = 0.0f;
         enum class BowEnvState { Idle, Attack, Sustain, Release };

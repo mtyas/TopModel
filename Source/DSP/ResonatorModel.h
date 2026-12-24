@@ -16,6 +16,8 @@ namespace ModelKeys
             float detuneHz = 0.5f;
             float r = 0.999f;
             float r2 = 0.999f;
+            float openR = 0.999f;  // r and r2 with the damper lifted
+            float openR2 = 0.999f;
             float cosW = 1.0f;
             float sinW = 0.0f;
             float cosW2 = 1.0f;
@@ -151,23 +153,30 @@ namespace ModelKeys
             }
 
             pitchUpdateCounter = 0;
+            damperAmount = 0.0f;
             updateModeCoefficients();
         }
 
-        void setDamperRelease(float damperFactor)
+        void setDamperRelease(float damperFactor) { setDamper(1.0f, damperFactor); }
+
+        // amount: 0 = lifted, the string rings freely; 1 = resting on the string
+        void setDamper(float amount, float damperFactor)
         {
             // Acoustic Grand Piano physics: strings above F6 (~1396 Hz) have no felt dampers on acoustic grand
             if (resType == ResonatorType::String && f0 > 1396.0f)
                 return;
 
+            // A half-pressed pedal only lets the felt touch lightly; a full one lifts it off again
+            damperAmount = std::clamp(amount, 0.0f, 1.0f);
             const float factor = std::clamp(damperFactor, 0.05f, 1.0f);
             for (size_t i = 0; i < modes.size(); ++i)
             {
                 // Authentic felt damper physics: high partials absorb quickly into felt, fundamental thuds gently
                 const float modeFeltAbsorption = 1.0f + 0.50f * static_cast<float>(i);
                 const float effFactor = std::clamp(factor / modeFeltAbsorption, 0.02f, 1.0f);
-                modes[i].r = std::pow(modes[i].r, 1.0f / effFactor);
-                modes[i].r2 = std::pow(modes[i].r2, 1.0f / effFactor);
+                const float exponent = 1.0f + damperAmount * (1.0f / effFactor - 1.0f);
+                modes[i].r = std::pow(modes[i].openR, exponent);
+                modes[i].r2 = std::pow(modes[i].openR2, exponent);
             }
         }
 
@@ -251,6 +260,7 @@ namespace ModelKeys
         }
 
         float getTotalEnergy() const noexcept { return totalEnergy; }
+        float getDamperAmount() const noexcept { return damperAmount; }
         const std::array<Mode, MAX_MODES>& getModes() const noexcept { return modes; }
 
     private:
@@ -469,6 +479,9 @@ namespace ModelKeys
                     modes[i].r2 = static_cast<float>(std::clamp(std::exp(-decayRate * 1.03), 0.1, 0.99995));
                 }
 
+                modes[i].openR = modes[i].r;
+                modes[i].openR2 = modes[i].r2;
+
                 // Spatial coupling
                 if (resType == ResonatorType::ClampedTine)
                 {
@@ -635,6 +648,7 @@ namespace ModelKeys
         float pitchDropDecayRate = 0.0f;
         int pitchUpdateCounter = 0;
         float totalEnergy = 0.0f;
+        float damperAmount = 0.0f;
         float targetBendFactor = 1.0f;
         float currentBendFactor = 1.0f;
         float currentStretchRatio = 1.0f;

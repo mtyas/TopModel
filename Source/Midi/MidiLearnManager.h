@@ -28,6 +28,7 @@ namespace ModelKeys
         ~MidiLearnManager() override
         {
             stopTimer();
+            onChange = nullptr;
             saveIfChanged();
         }
 
@@ -132,7 +133,10 @@ namespace ModelKeys
         void saveIfChanged()
         {
             if (changed.exchange(false))
+            {
                 saveMappings();
+                if (onChange) onChange();
+            }
         }
 
         static juce::File getConfigFile()
@@ -151,8 +155,19 @@ namespace ModelKeys
         {
             const auto file = getConfigFile();
             file.getParentDirectory().createDirectory();
+            createXml()->writeTo(file);
+        }
 
-            juce::XmlElement xml("TopModelMidiMappings");
+    public:
+        static constexpr const char* xmlTag = "TopModelMidiMappings";
+
+        // Called after a mapping was learned, assigned or cleared
+        std::function<void()> onChange;
+
+        std::unique_ptr<juce::XmlElement> createXml() const
+        {
+            auto result = std::make_unique<juce::XmlElement>(xmlTag);
+            auto& xml = *result;
             for (int cc = 0; cc < 128; ++cc)
             {
                 if (auto* param = ccMap[static_cast<size_t>(cc)].load())
@@ -162,8 +177,18 @@ namespace ModelKeys
                     item->setAttribute("param", param->paramID);
                 }
             }
-            xml.writeTo(file);
+            return result;
         }
+
+        // The map saved in a project replaces the one in use, but not the one new instances start with
+        void loadFromProject(const juce::XmlElement& xml)
+        {
+            for (auto& slot : ccMap)
+                slot.store(nullptr);
+            loadFrom(xml);
+        }
+
+    private:
 
         void loadMappings()
         {
@@ -172,14 +197,17 @@ namespace ModelKeys
                 return;
 
             const auto xml = juce::parseXML(file);
-            if (xml != nullptr && (xml->hasTagName("TopModelMidiMappings") || xml->hasTagName("ModelKeysMidiMappings")))
+            if (xml != nullptr && (xml->hasTagName(xmlTag) || xml->hasTagName("ModelKeysMidiMappings")))
+                loadFrom(*xml);
+        }
+
+        void loadFrom(const juce::XmlElement& xml)
+        {
+            for (auto* child : xml.getChildWithTagNameIterator("Mapping"))
             {
-                for (auto* child : xml->getChildWithTagNameIterator("Mapping"))
-                {
-                    const int cc = child->getIntAttribute("cc", -1);
-                    if (cc >= 0 && cc < 128)
-                        ccMap[static_cast<size_t>(cc)].store(apvts.getParameter(child->getStringAttribute("param")));
-                }
+                const int cc = child->getIntAttribute("cc", -1);
+                if (cc >= 0 && cc < 128)
+                    ccMap[static_cast<size_t>(cc)].store(apvts.getParameter(child->getStringAttribute("param")));
             }
         }
 

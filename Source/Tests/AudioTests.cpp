@@ -1,4 +1,5 @@
 #include "../PluginProcessor.h"
+#include "PlayingTests.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <iomanip>
@@ -33,8 +34,16 @@ bool checkBufferSanity(const juce::AudioBuffer<float>& buffer, const std::string
     return true;
 }
 
-int main()
+int main(int argc, char** argv)
 {
+    PlayingTests playing;
+    if (argc > 1 && juce::String(argv[1]) == "--playing")
+    {
+        playing.run();
+        std::cout << "PLAYING TEST RESULTS: " << playing.passed << " / " << playing.total << " PASSED" << std::endl;
+        return playing.passed == playing.total ? 0 : 1;
+    }
+
     std::cout << "=================================================" << std::endl;
     std::cout << "   MODELKEYS PHYSICAL MODELING CALIBRATION TESTS " << std::endl;
     std::cout << "=================================================" << std::endl;
@@ -1134,6 +1143,10 @@ int main()
         else
             std::cerr << "  ✗ MIDI learn failed (learned " << learned << ", high " << high << ", low " << low << ", cleared " << cleared << ")." << std::endl;
     }
+
+    playing.run();
+    passedTests += playing.passed;
+    totalTests += playing.total;
 
     std::cout << "\n=================================================" << std::endl;
     std::cout << "CALIBRATION TEST RESULTS: " << passedTests << " / " << totalTests << " PASSED" << std::endl;

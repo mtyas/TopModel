@@ -210,12 +210,26 @@ namespace ModelKeys
         selectPreset(prevIdx);
     }
 
+    // About the keyboard in use, not the sound
+    static bool belongsToPlayer(const std::string& id)
+    {
+        return id == "mpe" || id == "mpeBend" || id == "bendRange" || id == "aftertouch";
+    }
+
     void PresetManager::applyPresetToAPVTS(const Preset& preset)
     {
         undo.beginNewTransaction("Load Preset: " + preset.name);
 
-        for (const auto& [paramId, val] : preset.parameters)
+        // Older presets don't know these, and must sound as they always have
+        auto parameters = preset.parameters;
+        for (const char* id : { "rollRate", "strumTime", "inputMode", "inputLevel" })
+            if (auto* param = state.getParameter(id))
+                parameters.try_emplace(id, param->convertFrom0to1(param->getDefaultValue()));
+
+        for (const auto& [paramId, val] : parameters)
         {
+            if (belongsToPlayer(paramId))
+                continue;
             if (auto* param = state.getParameter(paramId))
             {
                 auto range = state.getParameterRange(paramId);
@@ -246,7 +260,7 @@ namespace ModelKeys
 
         for (auto* param : state.processor.getParameters())
         {
-            if (auto* pWithId = dynamic_cast<juce::AudioProcessorParameterWithID*>(param))
+            if (auto* pWithId = dynamic_cast<juce::AudioProcessorParameterWithID*>(param); pWithId != nullptr && !belongsToPlayer(pWithId->paramID.toStdString()))
             {
                 auto* child = paramsElem->createNewChildElement("Param");
                 child->setAttribute("id", pWithId->paramID);

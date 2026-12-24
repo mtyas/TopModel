@@ -79,11 +79,30 @@ namespace ModelKeys
             }
         };
 
+        // An object fixed to the string or bar, after John Cage's prepared piano
+        enum class Preparation { None, Rubber, Bolt, Screw, Paper };
+
+        struct Extras
+        {
+            ResonatorType morphTo = ResonatorType::Plate;
+            float morph = 0.0f;                          // 0: resonatorType, 1: morphTo
+            Preparation object = Preparation::None;
+            float amount = 0.5f, position = 0.14f;       // how big it is, and where it sits along the length
+        };
+
         ResonatorModel() = default;
+
+        // Takes effect with the next configure()
+        void setExtras(const Extras& e) noexcept { extras = e; }
+
+        // Moves a sounding note between its two shapes
+        void setMorph(float target) noexcept { morphTarget = std::clamp(target, 0.0f, 1.0f); }
+        float getMorph() const noexcept { return morph; }
 
         void prepare(double sampleRate)
         {
             fs = sampleRate > 0.0 ? sampleRate : 44100.0;
+            rattleDecay = static_cast<float>(std::exp(-1.0 / (0.05 * fs)));
             reset();
         }
 
@@ -97,6 +116,7 @@ namespace ModelKeys
             targetBendFactor = 1.0f;
             currentBendFactor = 1.0f;
             currentStretchRatio = 1.0f;
+            rattleEnv = 0.0f;
         }
 
         void softRetrigger(float dampingOfHighModes = 0.40f)
@@ -154,7 +174,9 @@ namespace ModelKeys
 
             pitchUpdateCounter = 0;
             damperAmount = 0.0f;
-            updateModeCoefficients();
+            damperFactorUsed = 1.0f;
+            morph = morphTarget = std::clamp(extras.morph, 0.0f, 1.0f);
+            configureShapes();
         }
 
         void setDamperRelease(float damperFactor) { setDamper(1.0f, damperFactor); }
@@ -168,7 +190,14 @@ namespace ModelKeys
 
             // A half-pressed pedal only lets the felt touch lightly; a full one lifts it off again
             damperAmount = std::clamp(amount, 0.0f, 1.0f);
-            const float factor = std::clamp(damperFactor, 0.05f, 1.0f);
+            damperFactorUsed = damperFactor;
+            applyDamper();
+        }
+
+    private:
+        void applyDamper()
+        {
+            const float factor = std::clamp(damperFactorUsed, 0.05f, 1.0f);
             for (size_t i = 0; i < modes.size(); ++i)
             {
                 // Authentic felt damper physics: high partials absorb quickly into felt, fundamental thuds gently
@@ -180,6 +209,7 @@ namespace ModelKeys
             }
         }
 
+    public:
         struct Output
         {
             float pickupSignal = 0.0f;
@@ -232,12 +262,22 @@ namespace ModelKeys
                 }
             }
 
+            if (canMorph && morph != morphTarget && (pitchUpdateCounter & 0x1F) == 0)
+            {
+                // About 25 ms from one position of the knob to the next
+                const double step = 1.0 - std::exp(-32.0 / (0.025 * fs));
+                morph += static_cast<float>(step) * (morphTarget - morph);
+                if (std::abs(morph - morphTarget) < 0.0005f)
+                    morph = morphTarget;
+                applyMorph();
+                needFrequencyUpdate = false; // done by applyMorph
+            }
+
             if (needFrequencyUpdate)
             {
                 updateInstantaneousFrequencies();
             }
 
-            int activeCount = 0;
             for (auto& m : modes)
             {
                 if (!m.active) continue;
@@ -247,14 +287,14 @@ namespace ModelKeys
 
                 sumVelocityAtContact += (m.y * m.sinW + 0.5f * m.y2 * m.sinW2) * m.excCoupling;
                 energyAccum += std::abs(m.x) + std::abs(m.x2);
-                activeCount++;
             }
 
             totalEnergy = energyAccum;
 
             // Headroom normalization across active modes (up to 32 modes)
-            const float normFactor = activeCount > 0 ? (1.5f / std::sqrt(static_cast<float>(activeCount))) : 1.0f;
             sumPickup *= normFactor;
+            if (extras.object == Preparation::Paper && extras.amount > 0.0f)
+                sumPickup = rattle(sumPickup);
 
             return { sumPickup, sumVelocityAtContact };
         }
@@ -264,6 +304,134 @@ namespace ModelKeys
         const std::array<Mode, MAX_MODES>& getModes() const noexcept { return modes; }
 
     private:
+        // One shape's share of a mode
+        struct ShapeMode
+        {
+            bool active = false;
+            float freq = 0.0f, detune = 0.0f, loss = 0.0f, loss2 = 0.0f, exc = 0.0f, pickup = 0.0f, gain = 0.0f;
+        };
+
+        void setModeCount(float count) noexcept { normFactor = count > 0.0f ? 1.5f / std::sqrt(count) : 1.0f; }
+
+        void configureShapes()
+        {
+            canMorph = extras.morphTo != resType;
+            updateModeCoefficients();
+            int count = 0;
+            for (const auto& m : modes) count += m.active ? 1 : 0;
+            setModeCount(static_cast<float>(count));
+            if (canMorph)
+            {
+                keepShape(from);
+                const auto own = resType;
+                resType = extras.morphTo;
+                updateModeCoefficients();
+                keepShape(to);
+                resType = own;
+                applyMorph();
+            }
+            else if (extras.object != Preparation::None)
+            {
+                prepareModes();
+                updateInstantaneousFrequencies();
+            }
+        }
+
+        void keepShape(std::array<ShapeMode, MAX_MODES>& shape) const noexcept
+        {
+            for (size_t i = 0; i < shape.size(); ++i)
+            {
+                const auto& m = modes[i];
+                shape[i] = { m.active, m.baseFreq, m.detuneHz, -std::log(m.openR), -std::log(m.openR2), m.excCoupling, m.pickupCoupling, m.inputGain };
+            }
+        }
+
+        // Pitches and decay times move in equal ratios, strengths in a straight line
+        void applyMorph() noexcept
+        {
+            const float nyquist = static_cast<float>(fs * 0.48);
+            const auto mix = [this](float a, float b) { return a + morph * (b - a); };
+            const auto ratio = [this](float a, float b) { return a * std::pow(b / a, morph); };
+            float count = 0.0f;
+            for (size_t i = 0; i < modes.size(); ++i)
+            {
+                auto a = from[i], b = to[i];
+                auto& m = modes[i];
+                count += mix(a.active ? 1.0f : 0.0f, b.active ? 1.0f : 0.0f);
+                if (!a.active && !b.active)
+                {
+                    m.active = false;
+                    continue;
+                }
+                // Too high for one of the shapes: it fades instead of moving
+                if (!a.active) { a = b; a.gain = 0.0f; a.pickup = 0.0f; }
+                if (!b.active) { b = a; b.gain = 0.0f; b.pickup = 0.0f; }
+                m.baseFreq = ratio(a.freq, b.freq);
+                m.detuneHz = mix(a.detune, b.detune);
+                m.openR = m.r = std::exp(-ratio(a.loss, b.loss));
+                m.openR2 = m.r2 = std::exp(-ratio(a.loss2, b.loss2));
+                m.excCoupling = mix(a.exc, b.exc);
+                m.pickupCoupling = mix(a.pickup, b.pickup);
+                m.inputGain = mix(a.gain, b.gain);
+                m.bloom = bloom;
+                m.active = m.baseFreq < nyquist;
+            }
+            setModeCount(count);
+            prepareModes();
+            if (damperAmount > 0.0f)
+                applyDamper();
+            updateInstantaneousFrequencies();
+        }
+
+        // A mode only notices the object as far as it moves at that place
+        void prepareModes() noexcept
+        {
+            if (extras.object == Preparation::None || extras.amount <= 0.0f)
+                return;
+            const float nyquist = static_cast<float>(fs * 0.48);
+            const float amount = std::clamp(extras.amount, 0.0f, 1.0f);
+            const float place = std::clamp(extras.position, 0.02f, 0.5f);
+            for (size_t i = 0; i < modes.size(); ++i)
+            {
+                auto& m = modes[i];
+                if (!m.active) continue;
+                const float motion = std::sin(static_cast<float>(i + 1) * 3.14159265f * place);
+                const float share = motion * motion * amount;
+                float loss = 1.0f, stretch = 1.0f;
+                switch (extras.object)
+                {
+                    case Preparation::Rubber: loss = 1.0f + 45.0f * share * amount; break;
+                    case Preparation::Bolt:   stretch = 1.0f / std::sqrt(1.0f + 1.2f * share); loss = 1.0f + 2.0f * share; break; // its weight
+                    case Preparation::Screw:  stretch = std::sqrt(1.0f + 0.8f * share); loss = 1.0f + 5.0f * share; break;         // wedged between strings
+                    case Preparation::Paper:  loss = 1.0f + 4.0f * share; break;                                                  // and it buzzes: see rattle()
+                    case Preparation::None:   break;
+                }
+                m.baseFreq *= stretch;
+                m.detuneHz *= stretch;
+                m.openR = m.r = std::max(0.1f, std::pow(m.openR, loss));
+                m.openR2 = m.r2 = std::max(0.1f, std::pow(m.openR2, loss));
+                m.active = m.baseFreq < nyquist;
+            }
+        }
+
+        // Paper laid on the string: it is thrown off and slaps back near the top of every swing
+        float rattle(float x) noexcept
+        {
+            const float size = std::abs(x);
+            rattleEnv = size > rattleEnv ? size : rattleEnv * rattleDecay;
+            const float touch = rattleEnv * (1.0f - 0.55f * extras.amount);
+            const float over = x - touch;
+            if (over <= 0.0f)
+                return x;
+            rattleSeed ^= rattleSeed << 13;
+            rattleSeed ^= rattleSeed >> 17;
+            rattleSeed ^= rattleSeed << 5;
+            const float noise = static_cast<float>(rattleSeed & 0xFFFFFF) / 8388608.0f - 1.0f;
+            // A string that hardly moves doesn't lift the paper
+            const float lively = rattleEnv / (rattleEnv + 0.01f);
+            return x + lively * over * extras.amount * (1.4f * noise - 0.6f);
+        }
+
         void updateModeCoefficients()
         {
             const float nyquist = static_cast<float>(fs * 0.48);
@@ -652,6 +820,14 @@ namespace ModelKeys
         float targetBendFactor = 1.0f;
         float currentBendFactor = 1.0f;
         float currentStretchRatio = 1.0f;
+
+        Extras extras;
+        bool canMorph = false;
+        float normFactor = 1.0f;
+        float morph = 0.0f, morphTarget = 0.0f, damperFactorUsed = 1.0f;
+        std::array<ShapeMode, MAX_MODES> from, to;
+        float rattleEnv = 0.0f, rattleDecay = 0.9995f;
+        uint32_t rattleSeed = 0x2545F491u;
 
         std::array<Mode, MAX_MODES> modes;
     };

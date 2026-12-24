@@ -222,7 +222,7 @@ namespace ModelKeys
 
         // Older presets don't know these, and must sound as they always have
         auto parameters = preset.parameters;
-        for (const char* id : { "rollRate", "strumTime", "inputMode", "inputLevel" })
+        for (const char* id : { "rollRate", "strumTime", "inputMode", "inputLevel", "morphTo", "morph", "prepObject", "prepAmount", "prepPos" })
             if (auto* param = state.getParameter(id))
                 parameters.try_emplace(id, param->convertFrom0to1(param->getDefaultValue()));
 

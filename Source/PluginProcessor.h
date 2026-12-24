@@ -24,7 +24,8 @@
     X(pickupPos) X(pickupDrive) X(pickupTone) X(preampMode) X(preampDrive) X(preampTone) \
     X(preampLevel) X(chorusTremoloMode) X(chorusRate) X(chorusDepth) X(chorusMix) X(reverbType) \
     X(reverbSize) X(reverbDamp) X(reverbMix) X(polyphony) X(masterGain) \
-    X(rollRate) X(strumTime) X(inputMode) X(inputLevel) X(mpe) X(mpeBend) X(bendRange) X(aftertouch)
+    X(rollRate) X(strumTime) X(inputMode) X(inputLevel) X(mpe) X(mpeBend) X(bendRange) X(aftertouch) \
+    X(morphTo) X(morph) X(prepObject) X(prepAmount) X(prepPos)
 
 namespace ModelKeys
 {

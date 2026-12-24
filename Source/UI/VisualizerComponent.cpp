@@ -328,6 +328,23 @@ namespace ModelKeys
         g.drawText("EXCITER (" + juce::String(static_cast<int>(contactPos * 100.0f)) + "%)",
                    static_cast<int>(contactPixelX) - 50, static_cast<int>(bounds.getY()) + 4, 100, 14, juce::Justification::centred, false);
 
+        // An object on the string rides on it
+        if (const int object = static_cast<int>(*apvts.getRawParameterValue("prepObject")); object > 0)
+        {
+            const float where = *apvts.getRawParameterValue("prepPos");
+            const float ox = startX + where * spanX, size = 5.0f + 5.0f * *apvts.getRawParameterValue("prepAmount");
+            float swing = 0.0f;
+            for (int m = 0; m < 8; ++m)
+                if (smoothedAmps[m] > 0.001f)
+                    swing += smoothedAmps[m] * getModeSpatialShape(resType, m, where) * std::sin(animPhase * (1.0f + 0.60f * static_cast<float>(m)) + static_cast<float>(m) * 1.35f) * 0.44f;
+            const float oy = midY - std::clamp(swing, -1.0f, 1.0f) * maxAmp;
+            g.setColour(CustomLookAndFeel::textDimmed.brighter(0.5f));
+            g.fillRoundedRectangle(ox - size * 0.6f, oy - size, size * 1.2f, size * 2.0f, object == 1 ? size * 0.5f : 1.5f);
+            g.setFont(juce::FontOptions(10.0f).withStyle("Bold"));
+            g.drawText(juce::StringArray { "", "RUBBER", "BOLT", "SCREW", "PAPER" }[object], static_cast<int>(ox) - 40,
+                       static_cast<int>(bounds.getBottom()) - 18, 80, 14, juce::Justification::centred, false);
+        }
+
         // 6. Draw Pickup Transducer Probe (with Dynamic Magnetic Flux Glow)
         const float pickupPixelX = startX + pickupPos * spanX;
         const float pickupPixelY = midY + 16.0f;
@@ -359,6 +376,13 @@ namespace ModelKeys
         else if (resType == ResonatorType::Plate) geoName = "METALLIC PLATE";
         else if (resType == ResonatorType::ClampedReed) geoName = "CLAMPED REED (WURLI)";
         else if (resType == ResonatorType::SteelPan) geoName = "STEELPAN SHELL";
+
+        if (const float morph = *apvts.getRawParameterValue("morph"); morph > 0.0f)
+        {
+            const int target = static_cast<int>(*apvts.getRawParameterValue("morphTo"));
+            if (target != static_cast<int>(resType))
+                geoName += " > " + juce::StringArray { "STRING", "TINE", "BAR", "MEMBRANE", "PLATE", "REED", "PAN" }[target] + " " + juce::String(juce::roundToInt(morph * 100.0f)) + "%";
+        }
 
         const int activeVoices = processor.getVoiceManager().getActiveVoiceCount();
         juce::String statusText = "RESONATOR: " + geoName;

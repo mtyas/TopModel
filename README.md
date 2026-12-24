@@ -2,16 +2,16 @@
 
 **Physical Modeling Synthesizer** | Created by **mtyas**
 
-[![Presets](https://img.shields.io/badge/Presets-202_Handcrafted_Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#preset-library)
+[![Presets](https://img.shields.io/badge/Presets-208_Handcrafted_Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#preset-library)
 [![Latest Release](https://img.shields.io/github/v/release/mtyas/TopModel?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/TopModel/releases/latest)
 [![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
 [![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](LICENSE)
 
 ---
 
-> ### 🎵 Immediate Musical Playability: 202 Handcrafted Factory Presets
+> ### 🎵 Immediate Musical Playability: 208 Handcrafted Factory Presets
 > **You do not need a degree in acoustic physics to create expressive, organic instruments.**
-> TopModel ships with **202 production-ready, handcrafted factory presets** spanning 6 inspiring categories:
+> TopModel ships with **208 production-ready, handcrafted factory presets** spanning 6 inspiring categories:
 > - 🎹 **Keys (35)**: Living electro-acoustic pianos, Rhodes-style cantilever tines, and vintage Wurlitzer reeds with mechanical knock.
 > - 🎸 **Plucks & Strings (42)**: Harps, kotos, nylon/steel guitars, and acoustic soundboard blooms with plectrum angle control.
 > - 🎻 **Bowed & Continuous (32)**: Expressive cellos, fiddles, and bowed plates with authentic rosin hair bite.
@@ -57,6 +57,10 @@ Unlike conventional sample playback libraries that play the same pre-recorded `.
 > [!NOTE]
 > ### 🌉 Multi-Note Sympathetic Bridge Coupling
 > When notes are played together, vibration transfers through the virtual bridge into the soundboard, acoustically exciting the other strings. Holding down the **Sustain Pedal (CC 64)** lifts dampers across all virtual strings, causing active notes to bloom into a lush, resonant acoustic halo.
+
+> [!TIP]
+> ### 🔩 Shapes That Don't Exist, and Prepared Strings
+> **Morph** slides every partial of one resonator into another, so a string can turn to bronze while it rings. **Prepared** strings carry a piece of rubber, a bolt, a screw or a strip of paper at the place you choose.
 
 ---
 

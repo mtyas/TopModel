@@ -20,6 +20,7 @@ namespace ModelKeys
         PickupType pkType = PickupType::Electromagnetic;
         float pickupDrive = 0.3f, pickupTone = 0.6f;
         bool silentStrike = false;   // only the audio input drives the string
+        ResonatorModel::Extras extras; // a second shape to morph to, and an object fixed to the string
     };
 
     // How a key was played, beyond its number and velocity
@@ -197,6 +198,7 @@ namespace ModelKeys
             exciter.setPitchBendFactor(pitchBendFactor);
 
             // Setup resonator (starts at initial bent frequency ratio, ready for dynamic real-time bend)
+            resonator.setExtras(settings.extras);
             resonator.configure(baseFreq, resType, decayTime, brightness, inharmonicity,
                                 effContactPos, pickupPos, velocity,
                                 pitchDropAmount, pitchDropDecay,
@@ -212,6 +214,13 @@ namespace ModelKeys
         {
             pressure = std::clamp(p, 0.0f, 1.0f);
             exciter.setPressureScale(1.0f + 0.9f * pressure);
+        }
+
+        // Kept for the next strokes of a roll too
+        void setMorph(float amount) noexcept
+        {
+            settings.extras.morph = amount;
+            resonator.setMorph(amount);
         }
 
         void setNoteSeed(uint32_t seed) noexcept { noteSeed = seed; }

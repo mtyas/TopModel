@@ -164,6 +164,14 @@ namespace ModelKeys
             noteOn(note, velocity, settings);
         }
 
+        // Moves the notes that are sounding too
+        void setMorph(float amount) noexcept
+        {
+            for (auto& v : voices)
+                if (v.isActive())
+                    v.setMorph(amount);
+        }
+
         void noteOn(int note, float velocity, const NoteSettings& settings, const NotePlay& play = {})
         {
             // Strum: keys pressed together sound one after the other

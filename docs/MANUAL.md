@@ -151,6 +151,23 @@ $$\ddot{x}_m + 2\gamma_m \dot{x}_m + \omega_m^2 x_m = \frac{1}{m_{eff}} (F_c \cd
 - **Beating Bloom**: Amplitude of detuned orthogonal twin modes ($y_1, y_2$) creating natural acoustic chorusing and phase beating.
 - **Material Balance**: Balances metallic vs. wooden modal damping profiles.
 
+### Morphing
+
+The second list picks another shape, and the **MORPH** knob turns the resonator into it. Every partial slides to its new pitch, decay time and strength, so half way between a string and a plate is an object that doesn't exist. Notes that are already sounding move along, and the knob can be automated. At 0 % the sound is exactly the first shape's.
+
+### Prepared Strings
+
+The third list fixes something to the string (or bar, or skin). **SIZE** and **PLACE** appear once an object is chosen, and the visualizer shows it riding on the string.
+
+| Object | What it does |
+| :--- | :--- |
+| **Rubber** | Mutes the partials that move at that place; a large piece leaves a thud |
+| **Bolt** | Its weight lowers those partials: gongs and bells, and a slightly lower note |
+| **Screw** | Wedged between the strings, it raises them and shortens the note |
+| **Paper** | Buzzes against the string for as long as it swings widely |
+
+A partial that stands still at the object's place doesn't notice it. At 50 % that is every even one, at 33 % every third.
+
 ---
 
 ## 7. Acoustic Body & Transduction (Pickups)
@@ -270,15 +287,15 @@ Roll, strum and the audio input are part of a preset. The keyboard settings and 
 
 ## 11. Preset Library Directory
 
-TopModel includes **202 handcrafted factory presets**:
+TopModel includes **208 handcrafted factory presets**:
 
 | Category | Presets | Sonic Character |
 | :--- | :---: | :--- |
 | **Bass** | 32 | Sub-bass quakes, dynamic slaps, biting acid wires, bowed contrabasses, 808 membrane kicks, electrostatic reed pulses. |
 | **Lead** | 32 | Singing bowed plates, screaming tube leads, crystalline tine soloists, thereminic glides, cutting sync reeds. |
-| **Keys** | 38 | Rhodes-style magnetic tines, Wurlitzer reeds, acoustic grand soundboard blooms, honky-tonks, celestas, and prepared pianos. |
-| **Plucks** | 32 | Liquid harps, snappy kotos, dulcimers, sitar jawari buzz, thumb kalimbas, and lute pizzicatos. |
-| **Pads** | 32 | Bowed soundboard washes, ambient shimmer plates, frozen glacial drones, granular washes, tape-flutter atmospheres. |
+| **Keys** | 41 | Rhodes-style magnetic tines, Wurlitzer reeds, acoustic grand soundboard blooms, honky-tonks, celestas, and prepared pianos. |
+| **Plucks** | 33 | Liquid harps, snappy kotos, dulcimers, sitar jawari buzz, thumb kalimbas, and lute pizzicatos. |
+| **Pads** | 33 | Bowed soundboard washes, ambient shimmer plates, frozen glacial drones, granular washes, tape-flutter atmospheres. |
 | **Percussion** | 37 | Tectonic gongs, steelpans, log drums, metallic click drums, tuned tablas, taiko punches, and anvils. |
 
 ---

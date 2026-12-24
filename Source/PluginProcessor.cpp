@@ -201,6 +201,23 @@ namespace ModelKeys
             juce::ParameterID { "aftertouch", 2 }, "Aftertouch",
             juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
 
+        // A second shape, and something fixed to the string
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID { "morphTo", 2 }, "Morph To",
+            juce::StringArray { "String", "Clamped Tine", "Free Bar", "Membrane", "Plate", "Clamped Reed", "Steel Pan" }, 4));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "morph", 2 }, "Morph",
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID { "prepObject", 2 }, "Prepared With",
+            juce::StringArray { "Nothing", "Rubber", "Bolt", "Screw", "Paper" }, 0));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "prepAmount", 2 }, "Object Size",
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.5f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "prepPos", 2 }, "Object Position",
+            juce::NormalisableRange<float>(0.02f, 0.5f, 0.01f), 0.14f));
+
         return { params.begin(), params.end() };
     }
 
@@ -371,6 +388,9 @@ namespace ModelKeys
                                 pitchDropAmount, pitchDropDecay, beatingBloom, materialBalance,
                                 pkType, pickupDrive, pickupTone };
         settings.silentStrike = inputMode == 2;
+        settings.extras = { static_cast<ResonatorType>(static_cast<int>(*raw.morphTo)), *raw.morph,
+                            static_cast<ResonatorModel::Preparation>(static_cast<int>(*raw.prepObject)), *raw.prepAmount, *raw.prepPos };
+        voiceManager.setMorph(*raw.morph);
         mpe.configure(*raw.mpe > 0.5f, *raw.mpeBend, *raw.bendRange);
         tuning.update();
 
@@ -506,7 +526,13 @@ namespace ModelKeys
                 midiLearnManager.loadFromProject(*map);
             xmlState->deleteAllChildElementsWithTagName("Tuning");
             xmlState->deleteAllChildElementsWithTagName(MidiLearnManager::xmlTag);
-            apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
+            auto restored = juce::ValueTree::fromXml(*xmlState);
+            // Controls newer than the project start at their defaults, not where they happen to be now
+            for (auto* p : getParameters())
+                if (auto* param = dynamic_cast<juce::RangedAudioParameter*>(p))
+                    if (!restored.getChildWithProperty("id", param->paramID).isValid())
+                        restored.appendChild(juce::ValueTree("PARAM", { { "id", param->paramID }, { "value", param->convertFrom0to1(param->getDefaultValue()) } }), nullptr);
+            apvts.replaceState(restored);
         }
     }
 }

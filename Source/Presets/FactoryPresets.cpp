@@ -9731,6 +9731,35 @@ namespace ModelKeys
             });
     }
 
+    // Built on earlier presets: another shape to morph to, or an object on the strings
+    static void addPreparedPresets(std::vector<Preset>& list)
+    {
+        struct Change { const char* id; float value; };
+        const auto add = [&list](const char* name, const char* category, std::initializer_list<Change> changes)
+        {
+            Preset p { name, category, {
+                { "exciterType", 0.0f }, { "hardness", 0.55f }, { "contactPos", 0.13f }, { "stiffness", 0.5f }, { "bowSpeed", 0.5f }, { "bowForce", 0.5f },
+                { "strikeClick", 0.3f }, { "rosinGrit", 0.0f }, { "particleDensity", 0.5f }, { "particleScatter", 20.0f },
+                { "resonatorType", 0.0f }, { "decayTime", 4.5f }, { "brightness", 0.65f }, { "inharmonicity", 0.2f }, { "damperRelease", 0.3f },
+                { "pitchDropAmount", 0.0f }, { "pitchDropDecay", 60.0f }, { "beatingBloom", 0.4f }, { "materialBalance", 0.5f },
+                { "bodyType", 2.0f }, { "bodySize", 1.0f }, { "bodyResonance", 0.55f }, { "bodyMix", 0.5f },
+                { "pickupType", 2.0f }, { "pickupPos", 0.85f }, { "pickupDrive", 0.1f }, { "pickupTone", 0.65f },
+                { "preampMode", 0.0f }, { "preampDrive", 0.05f }, { "preampTone", 0.6f }, { "preampLevel", 1.0f },
+                { "chorusTremoloMode", 0.0f }, { "chorusRate", 0.4f }, { "chorusDepth", 0.3f }, { "chorusMix", 0.0f },
+                { "reverbType", 0.0f }, { "reverbSize", 0.45f }, { "reverbDamp", 0.5f }, { "reverbMix", 0.16f },
+                { "polyphony", 12.0f }, { "masterGain", 0.85f } } };
+            for (const auto& c : changes)
+                p.parameters[c.id] = c.value;
+            list.push_back(p);
+        };
+        add("Prepared Piano: Bolts", "Keys", { { "prepObject", 2.0f }, { "prepAmount", 0.7f }, { "prepPos", 0.21f }, { "hardness", 0.65f }, { "preampLevel", 1.6f } });
+        add("Prepared Piano: Rubber", "Keys", { { "prepObject", 1.0f }, { "prepAmount", 0.45f }, { "prepPos", 0.11f }, { "decayTime", 3.0f }, { "preampLevel", 1.9f } });
+        add("Paper on the Strings", "Plucks", { { "exciterType", 1.0f }, { "prepObject", 4.0f }, { "prepAmount", 0.6f }, { "prepPos", 0.3f }, { "bodyType", 7.0f }, { "decayTime", 3.5f } });
+        add("String Turning to Bronze", "Pads", { { "morphTo", 4.0f }, { "morph", 0.35f }, { "decayTime", 8.0f }, { "beatingBloom", 0.7f }, { "reverbMix", 0.35f }, { "reverbSize", 0.75f }, { "hardness", 0.35f } });
+        add("Glass Marimba", "Percussion", { { "resonatorType", 2.0f }, { "morphTo", 6.0f }, { "morph", 0.45f }, { "bodyType", 8.0f }, { "decayTime", 2.6f }, { "contactPos", 0.45f }, { "preampLevel", 1.7f } });
+        add("Reed Crossed with a Tine", "Keys", { { "resonatorType", 5.0f }, { "morphTo", 1.0f }, { "morph", 0.5f }, { "bodyType", 4.0f }, { "pickupType", 0.0f }, { "pickupDrive", 0.35f }, { "decayTime", 5.0f } });
+    }
+
     std::vector<Preset> FactoryPresets::getAll()
     {
         std::vector<Preset> presets;
@@ -9741,6 +9770,7 @@ namespace ModelKeys
         addPluckPresets(presets);
         addPadPresets(presets);
         addPercussionPresets(presets);
+        addPreparedPresets(presets);
         return presets;
     }
 }

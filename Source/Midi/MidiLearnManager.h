@@ -3,139 +3,143 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include <array>
+#include <atomic>
 #include <string>
-#include <mutex>
 
 namespace ModelKeys
 {
-    class MidiLearnManager
+    /**
+     * Maps MIDI controllers to parameters.
+     *
+     * handleMidiMessage() runs on the audio thread: it only touches atomics and never locks,
+     * allocates or writes files. A newly learned mapping is flagged and written to disk by a
+     * message-thread timer.
+     */
+    class MidiLearnManager : private juce::Timer
     {
     public:
-        MidiLearnManager(juce::AudioProcessorValueTreeState& state)
+        explicit MidiLearnManager(juce::AudioProcessorValueTreeState& state)
             : apvts(state)
         {
             loadMappings();
+            startTimerHz(4);
         }
 
-        ~MidiLearnManager()
+        ~MidiLearnManager() override
         {
-            saveMappings();
+            stopTimer();
+            onChange = nullptr;
+            saveIfChanged();
         }
 
-        void setLearnActive(bool active)
-        {
-            isLearnActive = active;
-        }
+        void setLearnActive(bool active) noexcept { isLearnActive.store(active); }
+        bool getLearnActive() const noexcept { return isLearnActive.load(); }
 
-        bool getLearnActive() const noexcept
-        {
-            return isLearnActive;
-        }
+        void setTargetParameter(const std::string& paramId) { target.store(apvts.getParameter(paramId)); }
 
-        void setTargetParameter(const std::string& paramId)
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            targetParamId = paramId;
-        }
-
-        std::string getTargetParameter() const
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            return targetParamId;
-        }
+        std::string getTargetParameter() const { return idOf(target.load()); }
 
         int getCCForParameter(const std::string& paramId) const
         {
-            std::lock_guard<std::mutex> lock(mutex);
-            for (int cc = 0; cc < 128; ++cc)
-            {
-                if (ccMap[cc] == paramId)
-                    return cc;
-            }
+            if (auto* param = apvts.getParameter(paramId))
+                for (int cc = 0; cc < 128; ++cc)
+                    if (ccMap[static_cast<size_t>(cc)].load() == param)
+                        return cc;
             return -1;
         }
 
         void assignCC(int cc, const std::string& paramId)
         {
-            if (cc < 0 || cc >= 128) return;
-            std::lock_guard<std::mutex> lock(mutex);
-            // Clear any previous mapping for this param
-            for (int c = 0; c < 128; ++c)
+            if (auto* param = apvts.getParameter(paramId))
             {
-                if (ccMap[c] == paramId)
-                    ccMap[c].clear();
+                assign(cc, param);
+                saveIfChanged();
             }
-            ccMap[cc] = paramId;
-            saveMappings();
         }
 
         void clearCC(int cc)
         {
             if (cc >= 0 && cc < 128)
             {
-                std::lock_guard<std::mutex> lock(mutex);
-                ccMap[cc].clear();
-                saveMappings();
+                ccMap[static_cast<size_t>(cc)].store(nullptr);
+                changed.store(true);
+                saveIfChanged();
             }
         }
 
         void clearParameter(const std::string& paramId)
         {
-            std::lock_guard<std::mutex> lock(mutex);
-            for (int cc = 0; cc < 128; ++cc)
+            if (auto* param = apvts.getParameter(paramId))
             {
-                if (ccMap[cc] == paramId)
-                    ccMap[cc].clear();
+                for (auto& slot : ccMap)
+                    if (slot.load() == param)
+                        slot.store(nullptr);
+                changed.store(true);
+                saveIfChanged();
             }
-            saveMappings();
         }
 
-        // Called from processBlock with MIDI messages
-        bool handleMidiMessage(const juce::MidiMessage& msg)
+        // Called from processBlock with MIDI messages. Returns true if the message was used up.
+        bool handleMidiMessage(const juce::MidiMessage& msg) noexcept
         {
             if (!msg.isController())
                 return false;
 
             const int cc = msg.getControllerNumber();
-            const float normVal = static_cast<float>(msg.getControllerValue()) / 127.0f;
 
-            if (isLearnActive)
+            // Channel mode messages (all notes off, all sound off, ...) must always get through
+            if (cc >= 120)
+                return false;
+
+            if (isLearnActive.load(std::memory_order_relaxed))
             {
-                std::string target;
+                if (auto* param = target.load())
                 {
-                    std::lock_guard<std::mutex> lock(mutex);
-                    target = targetParamId;
-                }
-
-                if (!target.empty())
-                {
-                    assignCC(cc, target);
-                    isLearnActive = false;
+                    assign(cc, param);
+                    isLearnActive.store(false);
                     return true;
                 }
             }
 
-            // Normal CC dispatch
-            std::string mappedParam;
+            if (auto* param = ccMap[static_cast<size_t>(cc)].load(std::memory_order_relaxed))
             {
-                std::lock_guard<std::mutex> lock(mutex);
-                mappedParam = ccMap[cc];
-            }
-
-            if (!mappedParam.empty())
-            {
-                if (auto* param = apvts.getParameter(mappedParam))
-                {
-                    param->setValueNotifyingHost(normVal);
-                    return true;
-                }
+                param->setValueNotifyingHost(static_cast<float>(msg.getControllerValue()) / 127.0f);
+                return true;
             }
 
             return false;
         }
 
     private:
-        juce::File getConfigFile()
+        static std::string idOf(const juce::RangedAudioParameter* param)
+        {
+            return param != nullptr ? param->paramID.toStdString() : std::string();
+        }
+
+        void assign(int cc, juce::RangedAudioParameter* param) noexcept
+        {
+            if (cc < 0 || cc >= 128) return;
+            for (auto& slot : ccMap)
+                if (slot.load() == param)
+                    slot.store(nullptr);
+            ccMap[static_cast<size_t>(cc)].store(param);
+            changed.store(true);
+        }
+
+        void timerCallback() override { saveIfChanged(); }
+
+        // Only writes when this instance changed something, so closing one instance can't
+        // overwrite mappings that another instance has learned since.
+        void saveIfChanged()
+        {
+            if (changed.exchange(false))
+            {
+                saveMappings();
+                if (onChange) onChange();
+            }
+        }
+
+        static juce::File getConfigFile()
         {
             auto base = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
             auto topModelDir = base.getChildFile("TopModel");
@@ -147,54 +151,72 @@ namespace ModelKeys
             return topModelDir.getChildFile("midi_mappings.xml");
         }
 
-        void saveMappings()
+        void saveMappings() const
         {
-            auto file = getConfigFile();
-            if (!file.getParentDirectory().exists())
-                file.getParentDirectory().createDirectory();
+            const auto file = getConfigFile();
+            file.getParentDirectory().createDirectory();
+            createXml()->writeTo(file);
+        }
 
-            auto xml = std::make_unique<juce::XmlElement>("TopModelMidiMappings");
+    public:
+        static constexpr const char* xmlTag = "TopModelMidiMappings";
+
+        // Called after a mapping was learned, assigned or cleared
+        std::function<void()> onChange;
+
+        std::unique_ptr<juce::XmlElement> createXml() const
+        {
+            auto result = std::make_unique<juce::XmlElement>(xmlTag);
+            auto& xml = *result;
             for (int cc = 0; cc < 128; ++cc)
             {
-                if (!ccMap[cc].empty())
+                if (auto* param = ccMap[static_cast<size_t>(cc)].load())
                 {
-                    auto* item = xml->createNewChildElement("Mapping");
+                    auto* item = xml.createNewChildElement("Mapping");
                     item->setAttribute("cc", cc);
-                    item->setAttribute("param", juce::String(ccMap[cc]));
+                    item->setAttribute("param", param->paramID);
                 }
             }
-            xml->writeTo(file);
+            return result;
         }
+
+        // The map saved in a project replaces the one in use, but not the one new instances start with
+        void loadFromProject(const juce::XmlElement& xml)
+        {
+            for (auto& slot : ccMap)
+                slot.store(nullptr);
+            loadFrom(xml);
+        }
+
+    private:
 
         void loadMappings()
         {
-            auto file = getConfigFile();
+            const auto file = getConfigFile();
             if (!file.existsAsFile())
                 return;
 
-            auto xml = juce::parseXML(file);
-            if (xml != nullptr && (xml->hasTagName("TopModelMidiMappings") || xml->hasTagName("ModelKeysMidiMappings")))
+            const auto xml = juce::parseXML(file);
+            if (xml != nullptr && (xml->hasTagName(xmlTag) || xml->hasTagName("ModelKeysMidiMappings")))
+                loadFrom(*xml);
+        }
+
+        void loadFrom(const juce::XmlElement& xml)
+        {
+            for (auto* child : xml.getChildWithTagNameIterator("Mapping"))
             {
-                std::lock_guard<std::mutex> lock(mutex);
-                for (auto* child : xml->getChildIterator())
-                {
-                    if (child->hasTagName("Mapping"))
-                    {
-                        int cc = child->getIntAttribute("cc", -1);
-                        auto param = child->getStringAttribute("param").toStdString();
-                        if (cc >= 0 && cc < 128 && !param.empty())
-                        {
-                            ccMap[cc] = param;
-                        }
-                    }
-                }
+                const int cc = child->getIntAttribute("cc", -1);
+                if (cc >= 0 && cc < 128)
+                    ccMap[static_cast<size_t>(cc)].store(apvts.getParameter(child->getStringAttribute("param")));
             }
         }
 
         juce::AudioProcessorValueTreeState& apvts;
-        mutable std::mutex mutex;
         std::atomic<bool> isLearnActive { false };
-        std::string targetParamId;
-        std::array<std::string, 128> ccMap;
+        std::atomic<bool> changed { false };
+        std::atomic<juce::RangedAudioParameter*> target { nullptr };
+        std::array<std::atomic<juce::RangedAudioParameter*>, 128> ccMap {};
+
+        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MidiLearnManager)
     };
 }

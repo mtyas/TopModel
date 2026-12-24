@@ -8,7 +8,9 @@
 
 namespace ModelKeys
 {
-    class BodyPickupPanel : public juce::Component
+    class BodyPickupPanel : public juce::Component,
+                            public juce::FileDragAndDropTarget,
+                            private juce::Timer
     {
     public:
         BodyPickupPanel(PluginProcessor& p)
@@ -47,6 +49,21 @@ namespace ModelKeys
             addAndMakeVisible(bodyMixSlider);
             bodyMixAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
                 processor.getAPVTS(), "bodyMix", bodyMixSlider);
+
+            // A recording in place of the modelled body
+            addAndMakeVisible(loadButton);
+            loadButton.setTooltip("Use a recording as the body: a tap on a guitar, a cabinet, a bucket (WAV, AIFF or FLAC, up to 2 seconds are used).\nYou can also drop the file here");
+            loadButton.onClick = [this]
+            {
+                if (processor.getBodyRecordingName().isNotEmpty()) processor.setBodyRecording({}, {});
+                else chooseRecording();
+                showRecording();
+            };
+            addChildComponent(recordingButton);
+            recordingButton.setTooltip("The recording in use as the body. Click to choose another");
+            recordingButton.onClick = [this] { chooseRecording(); };
+            showRecording();
+            startTimerHz(5);
 
             // Pickup Controls
             addAndMakeVisible(pickupTypeBox);
@@ -93,6 +110,12 @@ namespace ModelKeys
             g.setColour(CustomLookAndFeel::accentAmber);
             g.drawText("BODY (ACOUSTIC COUPLING)", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 200, 16, juce::Justification::left, false);
 
+            if (fileOver)
+            {
+                g.setColour(CustomLookAndFeel::accentAmber);
+                g.drawRoundedRectangle(bounds.withRight(midX).reduced(1.0f), 6.0f, 2.0f);
+            }
+
             g.setColour(CustomLookAndFeel::accentOrange);
             g.drawText("PICKUP & TRANSDUCTION", static_cast<int>(midX) + 10, static_cast<int>(bounds.getY()) + 6, 200, 16, juce::Justification::left, false);
         }
@@ -106,7 +129,11 @@ namespace ModelKeys
             auto pickupArea = area.reduced(4, 0);
 
             // Body half
-            bodyTypeBox.setBounds(bodyArea.removeFromTop(24).reduced(2, 0));
+            auto bodyTop = bodyArea.removeFromTop(24).reduced(2, 0);
+            loadButton.setBounds(bodyTop.removeFromRight(62));
+            bodyTop.removeFromRight(4);
+            bodyTypeBox.setBounds(bodyTop);
+            recordingButton.setBounds(bodyTop);
             bodyArea.removeFromTop(6);
             const int bKnobW = bodyArea.getWidth() / 3;
             bodySizeSlider.setBounds(bodyArea.removeFromLeft(bKnobW).reduced(2));
@@ -122,7 +149,59 @@ namespace ModelKeys
             pickupToneSlider.setBounds(pickupArea.removeFromLeft(pKnobW).reduced(2));
         }
 
+        bool isInterestedInFileDrag(const juce::StringArray& files) override
+        {
+            return files.size() == 1 && juce::File(files[0]).hasFileExtension(extensions);
+        }
+        void fileDragEnter(const juce::StringArray&, int, int) override { fileOver = true; repaint(); }
+        void fileDragExit(const juce::StringArray&) override { fileOver = false; repaint(); }
+        void filesDropped(const juce::StringArray& files, int, int) override
+        {
+            fileOver = false;
+            repaint();
+            useRecording(juce::File(files[0]));
+        }
+
+        void useRecording(const juce::File& file)
+        {
+            juce::String error;
+            const auto data = BodyRecording::fromFile(file, error);
+            if (data.isEmpty())
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Body recording", error, "OK", this);
+            else
+                processor.setBodyRecording(data, file.getFileNameWithoutExtension());
+            showRecording();
+        }
+
     private:
+        static constexpr const char* extensions = "wav;aif;aiff;flac;ogg";
+
+        void chooseRecording()
+        {
+            chooser = std::make_unique<juce::FileChooser>("Recording of a body", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg", this);
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                 [safe = juce::Component::SafePointer<BodyPickupPanel>(this)](const juce::FileChooser& fc)
+            {
+                if (safe != nullptr && fc.getResult() != juce::File())
+                    safe->useRecording(fc.getResult());
+            });
+        }
+
+        // Undo, presets and projects change it too
+        void timerCallback() override { showRecording(); }
+        void showRecording()
+        {
+            const auto name = processor.getBodyRecordingName();
+            loadButton.setButtonText(name.isEmpty() ? "LOAD..." : "REMOVE");
+            recordingButton.setButtonText(name);
+            recordingButton.setVisible(name.isNotEmpty());
+            bodyTypeBox.setVisible(name.isEmpty());
+        }
+
+        juce::TextButton loadButton, recordingButton;
+        std::unique_ptr<juce::FileChooser> chooser;
+        bool fileOver = false;
+
         PluginProcessor& processor;
 
         juce::ComboBox bodyTypeBox;

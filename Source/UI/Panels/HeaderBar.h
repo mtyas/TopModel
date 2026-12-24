@@ -3,8 +3,10 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../CustomLookAndFeel.h"
+#include "../PresetBox.h"
 #include "../Controls/CustomRotarySlider.h"
 #include "../../PluginProcessor.h"
+#include "PlayPanel.h"
 
 namespace ModelKeys
 {
@@ -28,6 +30,16 @@ namespace ModelKeys
 
             addAndMakeVisible(presetBox);
             presetBox.onChange = [this]() { onPresetChanged(); };
+            // The box holds one category; its search goes through all of them
+            presetBox.allEntries = [this]()
+            {
+                juce::Array<PresetBox::Entry> entries;
+                const auto& all = processor.getPresetManager().getAllPresets();
+                for (int i = 0; i < static_cast<int>(all.size()); ++i)
+                    entries.add({ all[i].name, all[i].category, i + 1 });
+                return entries;
+            };
+            presetBox.choose = [this](int id) { processor.getPresetManager().selectPreset(id - 1); };
 
             addAndMakeVisible(prevBtn);
             prevBtn.setButtonText("<");
@@ -52,6 +64,7 @@ namespace ModelKeys
             eraseBtn.onClick = [this]() { promptDeletePreset(); };
 
             // Undo / Redo
+            addAndMakeVisible(abBtn);
             addAndMakeVisible(undoBtn);
             undoBtn.setButtonText("UNDO");
             undoBtn.onClick = [this]() { processor.getUndoManager().undo(); };
@@ -67,6 +80,15 @@ namespace ModelKeys
             learnBtn.onClick = [this]()
             {
                 processor.getMidiLearnManager().setLearnActive(learnBtn.getToggleState());
+            };
+
+            // Rolls, strumming, audio input, tuning, MPE
+            addAndMakeVisible(playBtn);
+            playBtn.setButtonText("PLAY...");
+            playBtn.setTooltip("Rolls, strumming, audio input, tuning, MPE and aftertouch");
+            playBtn.onClick = [this]()
+            {
+                juce::CallOutBox::launchAsynchronously(std::make_unique<PlayPanel>(processor), playBtn.getScreenBounds(), nullptr);
             };
 
             // Polyphony Selector
@@ -184,9 +206,12 @@ namespace ModelKeys
             polyBox.setBounds(polyArea.withSizeKeepingCentre(88, 26));
 
             // Undo / Redo buttons
-            auto undoArea = area.removeFromRight(105);
+            auto undoArea = area.removeFromRight(144);
             undoBtn.setBounds(undoArea.removeFromLeft(48).withSizeKeepingCentre(44, 26));
             redoBtn.setBounds(undoArea.removeFromLeft(48).withSizeKeepingCentre(44, 26));
+            abBtn.setBounds(undoArea.removeFromLeft(40).withSizeKeepingCentre(36, 26));
+
+            playBtn.setBounds(area.removeFromRight(64).withSizeKeepingCentre(58, 26));
 
             // MIDI Learn toggle button
             auto learnArea = area.removeFromRight(95);
@@ -198,11 +223,14 @@ namespace ModelKeys
 
             // Preset Bar in center - well spaced out and fully readable
             auto presetArea = area.reduced(4, 6);
-            categoryBox.setBounds(presetArea.removeFromLeft(125).withSizeKeepingCentre(120, 26));
+            // The two lists share what the buttons leave, so that nothing falls off in a narrow window
+            const int listSpace = std::max(120, presetArea.getWidth() - 178);
+            const int categoryW = std::min(125, listSpace * 2 / 5), presetW = std::min(230, listSpace - categoryW);
+            categoryBox.setBounds(presetArea.removeFromLeft(categoryW).withSizeKeepingCentre(categoryW - 5, 26));
             presetArea.removeFromLeft(6);
             prevBtn.setBounds(presetArea.removeFromLeft(26).withSizeKeepingCentre(22, 26));
             presetArea.removeFromLeft(4);
-            presetBox.setBounds(presetArea.removeFromLeft(230).withSizeKeepingCentre(224, 26));
+            presetBox.setBounds(presetArea.removeFromLeft(presetW).withSizeKeepingCentre(presetW - 6, 26));
             presetArea.removeFromLeft(4);
             nextBtn.setBounds(presetArea.removeFromLeft(26).withSizeKeepingCentre(22, 26));
             presetArea.removeFromLeft(8);
@@ -362,15 +390,16 @@ namespace ModelKeys
         PluginProcessor& processor;
 
         juce::ComboBox categoryBox;
-        juce::ComboBox presetBox;
+        PresetBox presetBox { "TopModel" };
         juce::TextButton prevBtn;
         juce::TextButton nextBtn;
         juce::TextButton saveBtn;
         juce::TextButton eraseBtn;
 
         juce::TextButton undoBtn;
+        ABButton abBtn { processor.getABCompare() };
         juce::TextButton redoBtn;
-        juce::TextButton learnBtn;
+        juce::TextButton learnBtn, playBtn;
 
         juce::ComboBox polyBox;
         CustomRotarySlider masterSlider;

@@ -5,6 +5,9 @@
 #include "DSP/VoiceManager.h"
 #include "Presets/PresetManager.h"
 #include "Midi/MidiLearnManager.h"
+#include "Midi/MpeInput.h"
+#include "Tuning/NoteTuning.h"
+#include "UI/ABCompare.h"
 
 #if __has_include(<clap-juce-extensions/clap-juce-extensions.h>)
 #include <clap-juce-extensions/clap-juce-extensions.h>
@@ -12,6 +15,18 @@
 #else
 #define HAS_CLAP_EXTENSIONS 0
 #endif
+
+// Every parameter the audio thread reads; the pointers are looked up once, in the constructor
+#define MODELKEYS_RAW_PARAMS(X) \
+    X(exciterType) X(hardness) X(contactPos) X(stiffness) X(bowSpeed) X(bowForce) \
+    X(strikeClick) X(rosinGrit) X(particleDensity) X(particleScatter) X(resonatorType) X(decayTime) \
+    X(brightness) X(inharmonicity) X(damperRelease) X(pitchDropAmount) X(pitchDropDecay) X(beatingBloom) \
+    X(materialBalance) X(bodyType) X(bodySize) X(bodyResonance) X(bodyMix) X(pickupType) \
+    X(pickupPos) X(pickupDrive) X(pickupTone) X(preampMode) X(preampDrive) X(preampTone) \
+    X(preampLevel) X(chorusTremoloMode) X(chorusRate) X(chorusDepth) X(chorusMix) X(reverbType) \
+    X(reverbSize) X(reverbDamp) X(reverbMix) X(polyphony) X(masterGain) \
+    X(rollRate) X(strumTime) X(inputMode) X(inputLevel) X(mpe) X(mpeBend) X(bendRange) X(aftertouch) \
+    X(morphTo) X(morph) X(prepObject) X(prepAmount) X(prepPos)
 
 namespace ModelKeys
 {
@@ -52,9 +67,17 @@ namespace ModelKeys
 
         juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
         juce::UndoManager& getUndoManager() noexcept { return undoManager; }
+        ABCompare& getABCompare() noexcept { return abCompare; }
         PresetManager& getPresetManager() noexcept { return presetManager; }
         MidiLearnManager& getMidiLearnManager() noexcept { return midiLearnManager; }
         VoiceManager& getVoiceManager() noexcept { return voiceManager; }
+        NoteTuning& getTuning() noexcept { return tuning; }
+        bool hasAudioInput() const { return getBusCount(true) > 0 && getBus(true, 0)->isEnabled(); }
+        /** A recording for the body (see BodyRecording); part of projects, presets and undo. Empty text removes it */
+        static const juce::Identifier bodyRecordingId, bodyRecordingNameId;
+        void setBodyRecording(const juce::String& data, const juce::String& name);
+        juce::String getBodyRecordingName() const { return apvts.state.getProperty(bodyRecordingNameId).toString(); }
+        void projectChanged() { updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); }
 
         float getMeterLevelL() const noexcept { return meterL.load(); }
         float getMeterLevelR() const noexcept { return meterR.load(); }
@@ -63,14 +86,40 @@ namespace ModelKeys
         juce::MidiKeyboardState& getKeyboardState() noexcept { return keyboardState; }
 
     private:
+        // Undo, presets and projects change the recording in the state; the knobs reshape it a few times a second
+        struct BodyRecordingLoader : juce::ValueTree::Listener, juce::Timer
+        {
+            explicit BodyRecordingLoader(PluginProcessor& p) : owner(p) { owner.apvts.state.addListener(this); }
+            ~BodyRecordingLoader() override { owner.apvts.state.removeListener(this); }
+            void valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier& id) override { if (id == bodyRecordingId) load(); }
+            void valueTreeRedirected(juce::ValueTree&) override { load(); }
+            void timerCallback() override { followKnobs(); }
+            void load();
+            void followKnobs();
+            PluginProcessor& owner;
+        };
+
         static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+        struct RawParams
+        {
+            #define MODELKEYS_DECLARE(id) std::atomic<float>* id = nullptr;
+            MODELKEYS_RAW_PARAMS(MODELKEYS_DECLARE)
+            #undef MODELKEYS_DECLARE
+        };
+        RawParams raw;
 
         juce::UndoManager undoManager;
         juce::AudioProcessorValueTreeState apvts;
         VoiceManager voiceManager;
+        BodyRecordingLoader bodyRecordingLoader { *this };
         PresetManager presetManager;
         MidiLearnManager midiLearnManager;
+        ABCompare abCompare { *this, { MidiLearnManager::xmlTag } };
         juce::MidiKeyboardState keyboardState;
+        MpeInput mpe;
+        NoteTuning tuning;
+        std::vector<float> inputMono;
 
         std::atomic<float> meterL { 0.0f };
         std::atomic<float> meterR { 0.0f };

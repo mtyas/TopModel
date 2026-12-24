@@ -99,6 +99,12 @@ namespace ModelKeys
                     }
                 }
 
+                if (const auto* recording = xml->getChildByName("BodyRecording"))
+                {
+                    p.bodyRecording = recording->getAllSubText().trim().toStdString();
+                    p.bodyRecordingName = recording->getStringAttribute("name").toStdString();
+                }
+
                 // Check if an existing preset has this name -> overwrite it!
                 auto it = std::find_if(presets.begin(), presets.end(),
                                        [&](const Preset& ep) { return ep.name == p.name; });
@@ -210,12 +216,26 @@ namespace ModelKeys
         selectPreset(prevIdx);
     }
 
+    // About the keyboard in use, not the sound
+    static bool belongsToPlayer(const std::string& id)
+    {
+        return id == "mpe" || id == "mpeBend" || id == "bendRange" || id == "aftertouch";
+    }
+
     void PresetManager::applyPresetToAPVTS(const Preset& preset)
     {
         undo.beginNewTransaction("Load Preset: " + preset.name);
 
-        for (const auto& [paramId, val] : preset.parameters)
+        // Older presets don't know these, and must sound as they always have
+        auto parameters = preset.parameters;
+        for (const char* id : { "rollRate", "strumTime", "inputMode", "inputLevel", "morphTo", "morph", "prepObject", "prepAmount", "prepPos" })
+            if (auto* param = state.getParameter(id))
+                parameters.try_emplace(id, param->convertFrom0to1(param->getDefaultValue()));
+
+        for (const auto& [paramId, val] : parameters)
         {
+            if (belongsToPlayer(paramId))
+                continue;
             if (auto* param = state.getParameter(paramId))
             {
                 auto range = state.getParameterRange(paramId);
@@ -229,6 +249,22 @@ namespace ModelKeys
                 }
             }
         }
+        setBodyRecording(preset.bodyRecording, preset.bodyRecordingName);
+    }
+
+    void PresetManager::setBodyRecording(const juce::String& data, const juce::String& name)
+    {
+        if (state.state.getProperty(bodyRecordingProperty).toString() == data)
+            return;
+        // The name goes first: whoever hears of the new recording can already read it
+        if (data.isEmpty())
+        {
+            state.state.removeProperty(bodyRecordingNameProperty, &undo);
+            state.state.removeProperty(bodyRecordingProperty, &undo);
+            return;
+        }
+        state.state.setProperty(bodyRecordingNameProperty, name, &undo);
+        state.state.setProperty(bodyRecordingProperty, data, &undo);
     }
 
     bool PresetManager::saveUserPreset(const std::string& name, const std::string& category)
@@ -246,13 +282,20 @@ namespace ModelKeys
 
         for (auto* param : state.processor.getParameters())
         {
-            if (auto* pWithId = dynamic_cast<juce::AudioProcessorParameterWithID*>(param))
+            if (auto* pWithId = dynamic_cast<juce::AudioProcessorParameterWithID*>(param); pWithId != nullptr && !belongsToPlayer(pWithId->paramID.toStdString()))
             {
                 auto* child = paramsElem->createNewChildElement("Param");
                 child->setAttribute("id", pWithId->paramID);
                 auto range = state.getParameterRange(pWithId->paramID);
                 child->setAttribute("value", range.convertFrom0to1(param->getValue()));
             }
+        }
+
+        if (const auto data = state.state.getProperty(bodyRecordingProperty).toString(); data.isNotEmpty())
+        {
+            auto* recording = xml->createNewChildElement("BodyRecording");
+            recording->setAttribute("name", state.state.getProperty(bodyRecordingNameProperty).toString());
+            recording->addTextElement(data);
         }
 
         if (xml->writeTo(file))

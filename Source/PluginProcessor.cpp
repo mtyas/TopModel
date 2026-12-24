@@ -179,16 +179,89 @@ namespace ModelKeys
             juce::ParameterID { "masterGain", 1 }, "Master Volume",
             juce::NormalisableRange<float>(0.0f, 1.5f, 0.01f), 0.85f));
 
+        // Playing. New parameters go at the end so that automation in old projects keeps its place.
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "rollRate", 2 }, "Roll Rate",
+            juce::NormalisableRange<float>(0.0f, 24.0f, 0.1f), 0.0f,
+            juce::AudioParameterFloatAttributes().withLabel("Hz").withStringFromValueFunction([](float v, int) { return v < 0.05f ? juce::String("Off") : juce::String(v, 1) + " Hz"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "strumTime", 2 }, "Strum",
+            juce::NormalisableRange<float>(0.0f, 150.0f, 1.0f), 0.0f,
+            juce::AudioParameterFloatAttributes().withLabel("ms").withStringFromValueFunction([](float v, int) { return v < 0.5f ? juce::String("Off") : juce::String(juce::roundToInt(v)) + " ms"; })));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID { "inputMode", 2 }, "Audio Input",
+            juce::StringArray { "Off", "With the Exciter", "Instead of the Exciter" }, 0));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "inputLevel", 2 }, "Audio Input Level",
+            juce::NormalisableRange<float>(0.0f, 2.0f, 0.01f), 1.0f));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { "mpe", 2 }, "MPE", false));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { "mpeBend", 2 }, "MPE Bend Range", 1, 96, 48));
+        params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID { "bendRange", 2 }, "Bend Range", 1, 24, 2));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "aftertouch", 2 }, "Aftertouch",
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
+
+        // A second shape, and something fixed to the string
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID { "morphTo", 2 }, "Morph To",
+            juce::StringArray { "String", "Clamped Tine", "Free Bar", "Membrane", "Plate", "Clamped Reed", "Steel Pan" }, 4));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "morph", 2 }, "Morph",
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID { "prepObject", 2 }, "Prepared With",
+            juce::StringArray { "Nothing", "Rubber", "Bolt", "Screw", "Paper" }, 0));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "prepAmount", 2 }, "Object Size",
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.5f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "prepPos", 2 }, "Object Position",
+            juce::NormalisableRange<float>(0.02f, 0.5f, 0.01f), 0.14f));
+
         return { params.begin(), params.end() };
     }
 
     PluginProcessor::PluginProcessor()
-        : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+        : AudioProcessor(BusesProperties()
+              .withInput("Exciter Input", juce::AudioChannelSet::stereo(), false)
+              .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
           apvts(*this, &undoManager, "Parameters", createParameterLayout()),
           presetManager(apvts, undoManager),
           midiLearnManager(apvts)
     {
+        midiLearnManager.onChange = [this] { projectChanged(); };
+        #define MODELKEYS_CACHE(id) raw.id = apvts.getRawParameterValue(#id); jassert(raw.id != nullptr);
+        MODELKEYS_RAW_PARAMS(MODELKEYS_CACHE)
+        #undef MODELKEYS_CACHE
+
         presetManager.initialize();
+    }
+
+    const juce::Identifier PluginProcessor::bodyRecordingId { PresetManager::bodyRecordingProperty };
+    const juce::Identifier PluginProcessor::bodyRecordingNameId { PresetManager::bodyRecordingNameProperty };
+
+    void PluginProcessor::setBodyRecording(const juce::String& data, const juce::String& name)
+    {
+        undoManager.beginNewTransaction("Body recording");
+        presetManager.setBodyRecording(data, name);
+        projectChanged();
+    }
+
+    void PluginProcessor::BodyRecordingLoader::load()
+    {
+        followKnobs();
+        auto& recording = owner.voiceManager.getBodyRecording();
+        recording.setData(owner.apvts.state.getProperty(bodyRecordingId).toString());
+        if (recording.isActive())
+            startTimerHz(15);
+        else
+            stopTimer();
+    }
+
+    void PluginProcessor::BodyRecordingLoader::followKnobs()
+    {
+        if (owner.raw.bodySize != nullptr && owner.raw.bodyResonance != nullptr)
+            owner.voiceManager.getBodyRecording().setShape(*owner.raw.bodySize, *owner.raw.bodyResonance);
     }
 
     PluginProcessor::~PluginProcessor()
@@ -203,7 +276,11 @@ namespace ModelKeys
     bool PluginProcessor::acceptsMidi() const { return true; }
     bool PluginProcessor::producesMidi() const { return false; }
     bool PluginProcessor::isMidiEffect() const { return false; }
-    double PluginProcessor::getTailLengthSeconds() const { return 3.0; }
+    double PluginProcessor::getTailLengthSeconds() const
+    {
+        // Longest ring-out: a held-pedal note at full decay plus the reverb
+        return static_cast<double>(raw.decayTime->load()) + 6.0;
+    }
 
     int PluginProcessor::getNumPrograms()
     {
@@ -235,8 +312,10 @@ namespace ModelKeys
 
     void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     {
-        juce::FloatVectorOperations::disableDenormalisedNumberSupport();
+        bodyRecordingLoader.followKnobs();
         voiceManager.prepare(sampleRate, samplesPerBlock);
+        inputMono.assign(static_cast<size_t>(std::max(1, samplesPerBlock)), 0.0f);
+        mpe.reset();
     }
 
     void PluginProcessor::releaseResources()
@@ -249,7 +328,8 @@ namespace ModelKeys
         // Stereo output only
         if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
             return false;
-        return true;
+        const auto in = layouts.getMainInputChannelSet();
+        return in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo();
     }
 
     void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
@@ -259,6 +339,21 @@ namespace ModelKeys
         const int numSamples = buffer.getNumSamples();
         if (numSamples == 0) return;
 
+        // The audio input shares the output's buffer, so keep a mono copy before clearing it.
+        // A host may send more samples than it announced; those get no input.
+        const int inputMode = static_cast<int>(*raw.inputMode);
+        const bool useInput = inputMode > 0 && hasAudioInput() && numSamples <= static_cast<int>(inputMono.size());
+        if (useInput)
+        {
+            const auto in = getBusBuffer(buffer, true, 0);
+            juce::FloatVectorOperations::copy(inputMono.data(), in.getReadPointer(0), numSamples);
+            if (in.getNumChannels() > 1)
+            {
+                juce::FloatVectorOperations::add(inputMono.data(), in.getReadPointer(1), numSamples);
+                juce::FloatVectorOperations::multiply(inputMono.data(), 0.5f, numSamples);
+            }
+        }
+
         // Clear output buffer
         buffer.clear();
 
@@ -266,66 +361,98 @@ namespace ModelKeys
         keyboardState.processNextMidiBuffer(midiMessages, 0, numSamples, true);
 
         // 2. Read parameters from APVTS
-        const auto excType = static_cast<ExciterType>(static_cast<int>(*apvts.getRawParameterValue("exciterType")));
-        const float hardness = *apvts.getRawParameterValue("hardness");
-        const float contactPos = *apvts.getRawParameterValue("contactPos");
-        const float stiffness = *apvts.getRawParameterValue("stiffness");
-        const float bowSpeed = *apvts.getRawParameterValue("bowSpeed");
-        const float bowForce = *apvts.getRawParameterValue("bowForce");
-        const float strikeClick = *apvts.getRawParameterValue("strikeClick");
-        const float rosinGrit = *apvts.getRawParameterValue("rosinGrit");
-        const float particleDensity = *apvts.getRawParameterValue("particleDensity");
-        const float particleScatter = *apvts.getRawParameterValue("particleScatter");
+        const auto excType = static_cast<ExciterType>(static_cast<int>(*raw.exciterType));
+        const float hardness = *raw.hardness;
+        const float contactPos = *raw.contactPos;
+        const float stiffness = *raw.stiffness;
+        const float bowSpeed = *raw.bowSpeed;
+        const float bowForce = *raw.bowForce;
+        const float strikeClick = *raw.strikeClick;
+        const float rosinGrit = *raw.rosinGrit;
+        const float particleDensity = *raw.particleDensity;
+        const float particleScatter = *raw.particleScatter;
 
-        const auto resType = static_cast<ResonatorType>(static_cast<int>(*apvts.getRawParameterValue("resonatorType")));
-        const float decayTime = *apvts.getRawParameterValue("decayTime");
-        const float brightness = *apvts.getRawParameterValue("brightness");
-        const float inharmonicity = *apvts.getRawParameterValue("inharmonicity");
-        const float damperRelease = *apvts.getRawParameterValue("damperRelease");
-        const float pitchDropAmount = *apvts.getRawParameterValue("pitchDropAmount");
-        const float pitchDropDecay = *apvts.getRawParameterValue("pitchDropDecay");
-        const float beatingBloom = *apvts.getRawParameterValue("beatingBloom");
-        const float materialBalance = *apvts.getRawParameterValue("materialBalance");
+        const auto resType = static_cast<ResonatorType>(static_cast<int>(*raw.resonatorType));
+        const float decayTime = *raw.decayTime;
+        const float brightness = *raw.brightness;
+        const float inharmonicity = *raw.inharmonicity;
+        const float damperRelease = *raw.damperRelease;
+        const float pitchDropAmount = *raw.pitchDropAmount;
+        const float pitchDropDecay = *raw.pitchDropDecay;
+        const float beatingBloom = *raw.beatingBloom;
+        const float materialBalance = *raw.materialBalance;
 
-        const auto bodyType = static_cast<BodyType>(static_cast<int>(*apvts.getRawParameterValue("bodyType")));
-        const float bodySize = *apvts.getRawParameterValue("bodySize");
-        const float bodyResonance = *apvts.getRawParameterValue("bodyResonance");
-        const float bodyMix = *apvts.getRawParameterValue("bodyMix");
+        const auto bodyType = static_cast<BodyType>(static_cast<int>(*raw.bodyType));
+        const float bodySize = *raw.bodySize;
+        const float bodyResonance = *raw.bodyResonance;
+        const float bodyMix = *raw.bodyMix;
 
-        const auto pkType = static_cast<PickupType>(static_cast<int>(*apvts.getRawParameterValue("pickupType")));
-        const float pickupPos = *apvts.getRawParameterValue("pickupPos");
-        const float pickupDrive = *apvts.getRawParameterValue("pickupDrive");
-        const float pickupTone = *apvts.getRawParameterValue("pickupTone");
+        const auto pkType = static_cast<PickupType>(static_cast<int>(*raw.pickupType));
+        const float pickupPos = *raw.pickupPos;
+        const float pickupDrive = *raw.pickupDrive;
+        const float pickupTone = *raw.pickupTone;
 
-        const auto preMode = static_cast<PreampType>(static_cast<int>(*apvts.getRawParameterValue("preampMode")));
-        const float preampDrive = *apvts.getRawParameterValue("preampDrive");
-        const float preampTone = *apvts.getRawParameterValue("preampTone");
-        const float preampLevel = *apvts.getRawParameterValue("preampLevel");
+        const auto preMode = static_cast<PreampType>(static_cast<int>(*raw.preampMode));
+        const float preampDrive = *raw.preampDrive;
+        const float preampTone = *raw.preampTone;
+        const float preampLevel = *raw.preampLevel;
 
-        const auto modMode = static_cast<ChorusTremolo::Mode>(static_cast<int>(*apvts.getRawParameterValue("chorusTremoloMode")));
-        const float modRate = *apvts.getRawParameterValue("chorusRate");
-        const float modDepth = *apvts.getRawParameterValue("chorusDepth");
-        const float modMix = *apvts.getRawParameterValue("chorusMix");
+        const auto modMode = static_cast<ChorusTremolo::Mode>(static_cast<int>(*raw.chorusTremoloMode));
+        const float modRate = *raw.chorusRate;
+        const float modDepth = *raw.chorusDepth;
+        const float modMix = *raw.chorusMix;
 
-        const auto revType = static_cast<PlateReverb::Type>(static_cast<int>(*apvts.getRawParameterValue("reverbType")));
-        const float revSize = *apvts.getRawParameterValue("reverbSize");
-        const float revDamp = *apvts.getRawParameterValue("reverbDamp");
-        const float revMix = *apvts.getRawParameterValue("reverbMix");
+        const auto revType = static_cast<PlateReverb::Type>(static_cast<int>(*raw.reverbType));
+        const float revSize = *raw.reverbSize;
+        const float revDamp = *raw.reverbDamp;
+        const float revMix = *raw.reverbMix;
 
-        const int polyphony = static_cast<int>(*apvts.getRawParameterValue("polyphony"));
-        const float masterGain = *apvts.getRawParameterValue("masterGain");
+        const int polyphony = static_cast<int>(*raw.polyphony);
+        const float masterGain = *raw.masterGain;
+
+        NoteSettings settings { excType, hardness, contactPos, stiffness, bowSpeed, bowForce,
+                                strikeClick, rosinGrit, particleDensity, particleScatter,
+                                resType, decayTime, brightness, inharmonicity, pickupPos,
+                                pitchDropAmount, pitchDropDecay, beatingBloom, materialBalance,
+                                pkType, pickupDrive, pickupTone };
+        settings.silentStrike = inputMode == 2;
+        settings.extras = { static_cast<ResonatorType>(static_cast<int>(*raw.morphTo)), *raw.morph,
+                            static_cast<ResonatorModel::Preparation>(static_cast<int>(*raw.prepObject)), *raw.prepAmount, *raw.prepPos };
+        voiceManager.setMorph(*raw.morph);
+        mpe.configure(*raw.mpe > 0.5f, *raw.mpeBend, *raw.bendRange);
+        tuning.update();
 
         // 3. Configure voice manager subsystems
         voiceManager.setPolyphony(polyphony);
+        voiceManager.configurePlaying(*raw.rollRate >= 0.05f ? raw.rollRate->load() : 0.0f, *raw.strumTime * 0.001f);
         voiceManager.configureBody(bodyType, bodySize, bodyResonance, bodyMix);
         voiceManager.configurePreamp(preMode, preampDrive, preampTone, preampLevel);
         voiceManager.configureChorusTremolo(modMode, modRate, modDepth, modMix);
         voiceManager.configureReverb(revType, revSize, revDamp, revMix);
 
-        // 4. Handle incoming MIDI events
+        // 4. Handle incoming MIDI events, rendering up to each one so timing is sample-accurate
+        float* leftChannel = buffer.getWritePointer(0);
+        float* rightChannel = buffer.getWritePointer(1);
+        int rendered = 0;
+
         for (const auto metadata : midiMessages)
         {
             const auto msg = metadata.getMessage();
+
+            const int eventPos = juce::jlimit(rendered, numSamples, metadata.samplePosition);
+            if (eventPos > rendered)
+            {
+                voiceManager.setInput(useInput ? inputMono.data() + rendered : nullptr, *raw.inputLevel);
+                voiceManager.processBlock(leftChannel + rendered, rightChannel + rendered, eventPos - rendered, masterGain);
+                rendered = eventPos;
+            }
+
+            if (mpe.handle(msg))
+            {
+                const auto& e = mpe.get(msg.getChannel());
+                voiceManager.setNoteExpression(msg.getChannel(), e.bendSemitones, e.pressure);
+                continue;
+            }
 
             // Check MIDI learn dispatcher first
             if (midiLearnManager.handleMidiMessage(msg))
@@ -335,20 +462,23 @@ namespace ModelKeys
 
             if (msg.isNoteOn() && msg.getVelocity() > 0)
             {
-                voiceManager.noteOn(msg.getNoteNumber(), msg.getFloatVelocity(),
-                                    excType, hardness, contactPos, stiffness,
-                                    bowSpeed, bowForce,
-                                    strikeClick, rosinGrit,
-                                    particleDensity, particleScatter,
-                                    resType, decayTime, brightness, inharmonicity,
-                                    pickupPos,
-                                    pitchDropAmount, pitchDropDecay,
-                                    beatingBloom, materialBalance,
-                                    pkType, pickupDrive, pickupTone);
+                if (!tuning.isNoteUsed(msg.getNoteNumber()))
+                    continue; // the keyboard map leaves this key silent
+                NotePlay play;
+                if (tuning.isActive())
+                    play.frequency = static_cast<float>(tuning.getFrequency(static_cast<float>(msg.getNoteNumber())));
+                if ((play.channel = mpe.noteChannel(msg)) > 1)
+                {
+                    const auto& e = mpe.get(play.channel);
+                    play.noteBend = e.bendSemitones;
+                    play.pressure = e.pressure;
+                    play.slide = e.slide;
+                }
+                voiceManager.noteOn(msg.getNoteNumber(), msg.getFloatVelocity(), settings, play);
             }
             else if (msg.isNoteOff() || (msg.isNoteOn() && msg.getVelocity() == 0))
             {
-                voiceManager.noteOff(msg.getNoteNumber(), msg.getFloatVelocity(), damperRelease);
+                voiceManager.noteOff(msg.getNoteNumber(), msg.isNoteOff() ? msg.getFloatVelocity() : 0.5f, damperRelease, mpe.noteChannel(msg));
             }
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {
@@ -359,8 +489,13 @@ namespace ModelKeys
                 if (msg.getControllerNumber() == 64)
                 {
                     // MIDI CC 64: Damper / Sustain Pedal
-                    voiceManager.setSustainPedal(msg.getControllerValue() >= 64, damperRelease);
+                    voiceManager.setSustainPedal(static_cast<float>(msg.getControllerValue()) / 127.0f, damperRelease);
+                    voiceManager.configureBody(bodyType, bodySize, bodyResonance, bodyMix);
                 }
+                else if (msg.getControllerNumber() == 66)
+                    voiceManager.setSostenutoPedal(msg.getControllerValue() >= 64, damperRelease);
+                else if (msg.getControllerNumber() == 67)
+                    voiceManager.setSoftPedal(msg.getControllerValue() >= 64);
                 else if (msg.getControllerNumber() == 1)
                 {
                     // MIDI CC 1: Mod Wheel (Expressive singing vibrato)
@@ -370,17 +505,19 @@ namespace ModelKeys
             }
             else if (msg.isPitchWheel())
             {
-                // Pitch bend range +/- 2 semitones
                 const float bendNorm = static_cast<float>(msg.getPitchWheelValue() - 8192) / 8192.0f;
-                voiceManager.setPitchBend(bendNorm * 2.0f);
+                voiceManager.setPitchBend(bendNorm * mpe.getMasterBendRange());
             }
+            else if (msg.isChannelPressure())
+                voiceManager.setPressure(-1, *raw.aftertouch * static_cast<float>(msg.getChannelPressureValue()) / 127.0f);
+            else if (msg.isAftertouch())
+                voiceManager.setPressure(msg.getNoteNumber(), *raw.aftertouch * static_cast<float>(msg.getAfterTouchValue()) / 127.0f);
         }
 
-        // 5. Render audio
-        float* leftChannel = buffer.getWritePointer(0);
-        float* rightChannel = buffer.getWritePointer(1);
-
-        voiceManager.processBlock(leftChannel, rightChannel, numSamples, masterGain);
+        // 5. Render the rest of the block
+        voiceManager.setInput(useInput ? inputMono.data() + rendered : nullptr, *raw.inputLevel);
+        if (rendered < numSamples)
+            voiceManager.processBlock(leftChannel + rendered, rightChannel + rendered, numSamples - rendered, masterGain);
 
         // 6. Update peak meters for GUI
         float peakL = buffer.getMagnitude(0, 0, numSamples);
@@ -400,6 +537,8 @@ namespace ModelKeys
     {
         auto stateTree = apvts.copyState();
         std::unique_ptr<juce::XmlElement> xml(stateTree.createXml());
+        xml->createNewChildElement("Tuning")->setAttribute("data", tuning.toText());
+        xml->addChildElement(midiLearnManager.createXml().release());
         copyXmlToBinary(*xml, destData);
     }
 
@@ -408,7 +547,21 @@ namespace ModelKeys
         std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
         if (xmlState != nullptr && xmlState->hasTagName(apvts.state.getType()))
         {
-            apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
+            // Projects from before these were saved keep the current tuning's default and this computer's MIDI map
+            const auto* savedTuning = xmlState->getChildByName("Tuning");
+            tuning.fromText(savedTuning != nullptr ? savedTuning->getStringAttribute("data") : juce::String());
+            if (const auto* map = xmlState->getChildByName(MidiLearnManager::xmlTag))
+                midiLearnManager.loadFromProject(*map);
+            xmlState->deleteAllChildElementsWithTagName("Tuning");
+            xmlState->deleteAllChildElementsWithTagName(MidiLearnManager::xmlTag);
+            auto restored = juce::ValueTree::fromXml(*xmlState);
+            // Controls newer than the project start at their defaults, not where they happen to be now
+            for (auto* p : getParameters())
+                if (auto* param = dynamic_cast<juce::RangedAudioParameter*>(p))
+                    if (!restored.getChildWithProperty("id", param->paramID).isValid())
+                        restored.appendChild(juce::ValueTree("PARAM", { { "id", param->paramID }, { "value", param->convertFrom0to1(param->getDefaultValue()) } }), nullptr);
+            apvts.replaceState(restored);
+            abCompare.projectLoaded();
         }
     }
 }

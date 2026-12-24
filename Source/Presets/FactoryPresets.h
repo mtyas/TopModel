@@ -11,6 +11,7 @@ namespace ModelKeys
         std::string name;
         std::string category;
         std::map<std::string, float> parameters;
+        std::string bodyRecording {}, bodyRecordingName {}; // user presets only
     };
 
     class FactoryPresets

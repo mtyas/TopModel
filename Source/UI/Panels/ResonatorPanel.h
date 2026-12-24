@@ -21,7 +21,10 @@ namespace ModelKeys
               bloomSlider("beatingBloom", "BLOOM", p.getMidiLearnManager()),
               materialSlider("materialBalance", "MATERIAL", p.getMidiLearnManager()),
               pitchDropSlider("pitchDropAmount", "PITCH BEND", p.getMidiLearnManager()),
-              pitchDecaySlider("pitchDropDecay", "BEND TIME", p.getMidiLearnManager())
+              pitchDecaySlider("pitchDropDecay", "BEND TIME", p.getMidiLearnManager()),
+              morphSlider("morph", "MORPH", p.getMidiLearnManager()),
+              amountSlider("prepAmount", "SIZE", p.getMidiLearnManager()),
+              placeSlider("prepPos", "PLACE", p.getMidiLearnManager())
         {
             addAndMakeVisible(typeBox);
             typeBox.addItem("String (Harmonic)", 1);
@@ -34,6 +37,19 @@ namespace ModelKeys
 
             typeAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
                 processor.getAPVTS(), "resonatorType", typeBox);
+
+            addAndMakeVisible(morphBox);
+            morphBox.addItemList({ "Morph: String", "Morph: Tine", "Morph: Bar", "Morph: Membrane", "Morph: Plate", "Morph: Reed", "Morph: Steel Pan" }, 1);
+            morphBox.setTooltip("The shape the MORPH knob turns this resonator into");
+            morphBox.setTitle("Morph to");
+            morphAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
+                processor.getAPVTS(), "morphTo", morphBox);
+            addAndMakeVisible(objectBox);
+            objectBox.addItemList({ "Not prepared", "Rubber", "Bolt", "Screw", "Paper" }, 1);
+            objectBox.setTooltip("Something fixed to the string: rubber mutes it, a bolt weighs it down, a screw stiffens it, paper buzzes");
+            objectBox.setTitle("Prepared with");
+            objectAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
+                processor.getAPVTS(), "prepObject", objectBox);
 
             auto setupSlider = [this](CustomRotarySlider& slider, std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>& attach, const juce::String& paramId)
             {
@@ -51,21 +67,28 @@ namespace ModelKeys
             setupSlider(pitchDropSlider, pitchDropAttach, "pitchDropAmount");
             setupSlider(pitchDecaySlider, pitchDecayAttach, "pitchDropDecay");
 
+            setupSlider(morphSlider, morphKnobAttach, "morph");
+            setupSlider(amountSlider, amountAttach, "prepAmount");
+            setupSlider(placeSlider, placeAttach, "prepPos");
+
             processor.getAPVTS().addParameterListener("resonatorType", this);
+            processor.getAPVTS().addParameterListener("prepObject", this);
 
             typeBox.onChange = [this]() { updateControls(); };
+            objectBox.onChange = [this]() { updateControls(); };
             updateControls();
         }
 
         ~ResonatorPanel() override
         {
             processor.getAPVTS().removeParameterListener("resonatorType", this);
+            processor.getAPVTS().removeParameterListener("prepObject", this);
         }
 
         void parameterChanged(const juce::String& parameterID, float newValue) override
         {
             juce::ignoreUnused(parameterID, newValue);
-            juce::MessageManager::callAsync([this]() { updateControls(); });
+            juce::MessageManager::callAsync([safe = juce::Component::SafePointer<ResonatorPanel>(this)]() { if (safe != nullptr) safe->updateControls(); });
         }
 
         void updateControls()
@@ -81,6 +104,8 @@ namespace ModelKeys
             materialSlider.setVisible(false);
             pitchDropSlider.setVisible(false);
             pitchDecaySlider.setVisible(false);
+            amountSlider.setVisible(false);
+            placeSlider.setVisible(false);
 
             activeSliders.clear();
 
@@ -150,6 +175,13 @@ namespace ModelKeys
                     break;
             }
 
+            activeSliders.push_back(&morphSlider);
+            if (*processor.getAPVTS().getRawParameterValue("prepObject") > 0.5f)
+            {
+                activeSliders.push_back(&amountSlider);
+                activeSliders.push_back(&placeSlider);
+            }
+
             for (auto* s : activeSliders)
                 s->setVisible(true);
 
@@ -176,7 +208,13 @@ namespace ModelKeys
             auto area = getLocalBounds().reduced(8);
             area.removeFromTop(20);
 
-            typeBox.setBounds(area.removeFromTop(24).reduced(4, 0));
+            auto lists = area.removeFromTop(24).reduced(4, 0);
+            const int listWidth = lists.getWidth();
+            objectBox.setBounds(lists.removeFromRight(listWidth * 27 / 100));
+            lists.removeFromRight(6);
+            morphBox.setBounds(lists.removeFromRight(listWidth * 29 / 100));
+            lists.removeFromRight(6);
+            typeBox.setBounds(lists);
             area.removeFromTop(6);
 
             const int numActive = static_cast<int>(activeSliders.size());
@@ -204,6 +242,10 @@ namespace ModelKeys
         CustomRotarySlider materialSlider;
         CustomRotarySlider pitchDropSlider;
         CustomRotarySlider pitchDecaySlider;
+        CustomRotarySlider morphSlider, amountSlider, placeSlider;
+        juce::ComboBox morphBox, objectBox;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> morphAttach, objectAttach;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> morphKnobAttach, amountAttach, placeAttach;
 
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> decayAttach;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> brightAttach;

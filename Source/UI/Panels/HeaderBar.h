@@ -57,10 +57,12 @@ namespace ModelKeys
 
             addAndMakeVisible(saveBtn);
             saveBtn.setButtonText("SAVE");
+            saveBtn.setTooltip("Save this sound as a preset of your own");
             saveBtn.onClick = [this]() { promptSavePreset(); };
 
             addAndMakeVisible(eraseBtn);
-            eraseBtn.setButtonText("DEL");
+            eraseBtn.setButtonText("DELETE");
+            eraseBtn.setTooltip("Delete this preset");
             eraseBtn.onClick = [this]() { promptDeletePreset(); };
 
             // Undo / Redo
@@ -76,6 +78,7 @@ namespace ModelKeys
             // MIDI Learn Toggle
             addAndMakeVisible(learnBtn);
             learnBtn.setButtonText("MIDI LEARN");
+            learnBtn.setTooltip("Click a knob on screen, then move one on your keyboard");
             learnBtn.setClickingTogglesState(true);
             learnBtn.onClick = [this]()
             {
@@ -93,6 +96,7 @@ namespace ModelKeys
 
             // Polyphony Selector
             addAndMakeVisible(polyBox);
+            polyBox.setTooltip("How many notes can sound at once");
             polyBox.addItem("Mono", 1);
             polyBox.addItem("2 Voices", 2);
             polyBox.addItem("4 Voices", 4);
@@ -168,7 +172,7 @@ namespace ModelKeys
 
             g.setFont(juce::FontOptions(9.0f).withStyle("Bold"));
             g.setColour(CustomLookAndFeel::accentCyan);
-            g.drawText("PHYSICAL MODELING SYNTHESIZER | MTYAS", 19, 36, 320, 12, juce::Justification::centredLeft, false);
+            g.drawText("PHYSICAL MODELLING BY MTYAS", 19, 36, 320, 12, juce::Justification::centredLeft, false);
 
             // Draw Master Peak Meters next to Master Slider
             auto meterArea = juce::Rectangle<float>(bounds.getRight() - 24.0f, 14.0f, 8.0f, bounds.getHeight() - 28.0f);
@@ -195,11 +199,11 @@ namespace ModelKeys
             auto area = getLocalBounds().reduced(8, 4);
 
             // Left: Title branding takes 225px
-            area.removeFromLeft(225);
+            area.removeFromLeft(getWidth() < 1200 ? 175 : 225);
 
             // Master volume on far right
             auto rightArea = area.removeFromRight(85);
-            masterSlider.setBounds(rightArea.removeFromLeft(56).reduced(2));
+            masterSlider.setBounds(rightArea.removeFromLeft(60).expanded(0, 2));
 
             // Polyphony box
             auto polyArea = area.removeFromRight(95);
@@ -224,7 +228,7 @@ namespace ModelKeys
             // Preset Bar in center - well spaced out and fully readable
             auto presetArea = area.reduced(4, 6);
             // The two lists share what the buttons leave, so that nothing falls off in a narrow window
-            const int listSpace = std::max(120, presetArea.getWidth() - 178);
+            const int listSpace = std::max(120, presetArea.getWidth() - 188);
             const int categoryW = std::min(125, listSpace * 2 / 5), presetW = std::min(230, listSpace - categoryW);
             categoryBox.setBounds(presetArea.removeFromLeft(categoryW).withSizeKeepingCentre(categoryW - 5, 26));
             presetArea.removeFromLeft(6);
@@ -236,7 +240,7 @@ namespace ModelKeys
             presetArea.removeFromLeft(8);
             saveBtn.setBounds(presetArea.removeFromLeft(52).withSizeKeepingCentre(48, 26));
             presetArea.removeFromLeft(6);
-            eraseBtn.setBounds(presetArea.removeFromLeft(52).withSizeKeepingCentre(48, 26));
+            eraseBtn.setBounds(presetArea.removeFromLeft(62).withSizeKeepingCentre(58, 26));
         }
 
     private:

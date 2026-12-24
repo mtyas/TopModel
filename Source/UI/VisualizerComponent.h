@@ -19,6 +19,10 @@ namespace ModelKeys
 
         void mouseDown(const juce::MouseEvent& e) override;
         void mouseDrag(const juce::MouseEvent& e) override;
+        void mouseUp(const juce::MouseEvent& e) override;
+        void mouseMove(const juce::MouseEvent& e) override;
+        void mouseExit(const juce::MouseEvent& e) override;
+        void mouseDoubleClick(const juce::MouseEvent& e) override;
 
     private:
         void timerCallback() override;
@@ -31,7 +35,17 @@ namespace ModelKeys
         std::array<float, 8> smoothedAmps { 0.0f };
         float smoothedEnergy = 0.0f;
 
-        bool draggingContact = false;
-        bool draggingPickup = false;
+        // What can be moved along the string, and what moving it up and down turns
+        enum class Part { None, Exciter, Pickup, Object };
+        Part partAt(juce::Point<float> position) const;
+        std::pair<juce::String, juce::String> parametersOf(Part part) const;
+        float where(Part part) const;
+        juce::Rectangle<float> plot() const;
+        juce::String describe(Part part) const;
+
+        Part hovered = Part::None, dragged = Part::None;
+        std::unique_ptr<juce::ParameterAttachment> along, across;
+        juce::Point<float> lastPosition;
+        float alongValue = 0.0f, acrossValue = 0.0f;
     };
 }

@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../CustomLookAndFeel.h"
 #include "../Controls/CustomRotarySlider.h"
+#include "PanelGraphs.h"
 #include "../../PluginProcessor.h"
 
 namespace ModelKeys
@@ -14,7 +15,7 @@ namespace ModelKeys
     {
     public:
         BodyPickupPanel(PluginProcessor& p)
-            : processor(p),
+            : bodyGraph(p), pickupGraph(p), processor(p),
               bodySizeSlider("bodySize", "SIZE", p.getMidiLearnManager()),
               bodyResonanceSlider("bodyResonance", "RESONANCE", p.getMidiLearnManager()),
               bodyMixSlider("bodyMix", "BODY MIX", p.getMidiLearnManager()),
@@ -22,6 +23,11 @@ namespace ModelKeys
               pickupDriveSlider("pickupDrive", "BARK / DRIVE", p.getMidiLearnManager()),
               pickupToneSlider("pickupTone", "TONE", p.getMidiLearnManager())
         {
+            addAndMakeVisible(bodyGraph);
+            addAndMakeVisible(pickupGraph);
+            for (auto* s : { &pickupPosSlider, &pickupDriveSlider, &pickupToneSlider })
+                s->setAccent(CustomLookAndFeel::accentOrange);
+
             // Body Controls
             addAndMakeVisible(bodyTypeBox);
             bodyTypeBox.addItem("Body: Off", 1);
@@ -108,7 +114,7 @@ namespace ModelKeys
 
             g.setFont(juce::FontOptions(12.0f).withStyle("Bold"));
             g.setColour(CustomLookAndFeel::accentAmber);
-            g.drawText("BODY (ACOUSTIC COUPLING)", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 200, 16, juce::Justification::left, false);
+            g.drawText("BODY", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 200, 16, juce::Justification::left, false);
 
             if (fileOver)
             {
@@ -117,7 +123,7 @@ namespace ModelKeys
             }
 
             g.setColour(CustomLookAndFeel::accentOrange);
-            g.drawText("PICKUP & TRANSDUCTION", static_cast<int>(midX) + 10, static_cast<int>(bounds.getY()) + 6, 200, 16, juce::Justification::left, false);
+            g.drawText("PICKUP", static_cast<int>(midX) + 10, static_cast<int>(bounds.getY()) + 6, 200, 16, juce::Justification::left, false);
         }
 
         void resized() override
@@ -135,6 +141,7 @@ namespace ModelKeys
             bodyTypeBox.setBounds(bodyTop);
             recordingButton.setBounds(bodyTop);
             bodyArea.removeFromTop(6);
+            bodyGraph.setBounds(takeGraphArea(bodyArea));
             const int bKnobW = bodyArea.getWidth() / 3;
             bodySizeSlider.setBounds(bodyArea.removeFromLeft(bKnobW).reduced(2));
             bodyResonanceSlider.setBounds(bodyArea.removeFromLeft(bKnobW).reduced(2));
@@ -143,6 +150,7 @@ namespace ModelKeys
             // Pickup half
             pickupTypeBox.setBounds(pickupArea.removeFromTop(24).reduced(2, 0));
             pickupArea.removeFromTop(6);
+            pickupGraph.setBounds(takeGraphArea(pickupArea));
             const int pKnobW = pickupArea.getWidth() / 3;
             pickupPosSlider.setBounds(pickupArea.removeFromLeft(pKnobW).reduced(2));
             pickupDriveSlider.setBounds(pickupArea.removeFromLeft(pKnobW).reduced(2));
@@ -192,12 +200,16 @@ namespace ModelKeys
         void showRecording()
         {
             const auto name = processor.getBodyRecordingName();
+            if (recordingButton.getButtonText() != name)
+                bodyGraph.repaint();
             loadButton.setButtonText(name.isEmpty() ? "LOAD..." : "REMOVE");
             recordingButton.setButtonText(name);
             recordingButton.setVisible(name.isNotEmpty());
             bodyTypeBox.setVisible(name.isEmpty());
         }
 
+        BodyGraph bodyGraph;
+        PickupGraph pickupGraph;
         juce::TextButton loadButton, recordingButton;
         std::unique_ptr<juce::FileChooser> chooser;
         bool fileOver = false;

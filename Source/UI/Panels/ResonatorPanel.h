@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../CustomLookAndFeel.h"
 #include "../Controls/CustomRotarySlider.h"
+#include "PanelGraphs.h"
 #include "../../PluginProcessor.h"
 #include <vector>
 
@@ -51,9 +52,14 @@ namespace ModelKeys
             objectAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
                 processor.getAPVTS(), "prepObject", objectBox);
 
+            addAndMakeVisible(partials);
+            addAndMakeVisible(ringing);
+            addChildComponent(pitchFall);
+
             auto setupSlider = [this](CustomRotarySlider& slider, std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>& attach, const juce::String& paramId)
             {
                 addChildComponent(slider);
+                slider.setAccent(CustomLookAndFeel::accentCyan);
                 attach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
                     processor.getAPVTS(), paramId, slider);
             };
@@ -175,6 +181,7 @@ namespace ModelKeys
                     break;
             }
 
+            pitchFall.setVisible(resType == ResonatorType::Membrane);
             activeSliders.push_back(&morphSlider);
             if (*processor.getAPVTS().getRawParameterValue("prepObject") > 0.5f)
             {
@@ -200,7 +207,7 @@ namespace ModelKeys
 
             g.setFont(juce::FontOptions(12.0f).withStyle("Bold"));
             g.setColour(CustomLookAndFeel::accentCyan);
-            g.drawText("RESONATOR (GEOMETRY)", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 180, 16, juce::Justification::left, false);
+            g.drawText("RESONATOR", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 180, 16, juce::Justification::left, false);
         }
 
         void resized() override
@@ -216,6 +223,14 @@ namespace ModelKeys
             lists.removeFromRight(6);
             typeBox.setBounds(lists);
             area.removeFromTop(6);
+
+            auto pictures = takeGraphArea(area);
+            const int count = pitchFall.isVisible() ? 3 : 2, width = (pictures.getWidth() - 6 * (count - 1)) / count;
+            partials.setBounds(pictures.removeFromLeft(width));
+            pictures.removeFromLeft(6);
+            ringing.setBounds(pictures.removeFromLeft(width));
+            pictures.removeFromLeft(6);
+            pitchFall.setBounds(pictures);
 
             const int numActive = static_cast<int>(activeSliders.size());
             if (numActive > 0)
@@ -257,5 +272,8 @@ namespace ModelKeys
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> pitchDecayAttach;
 
         std::vector<CustomRotarySlider*> activeSliders;
+        PartialsGraph partials { processor };
+        DecayGraph ringing { processor };
+        PitchFallGraph pitchFall { processor };
     };
 }

@@ -4,11 +4,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../CustomLookAndFeel.h"
 #include "../Controls/CustomRotarySlider.h"
+#include "PanelGraphs.h"
 #include "../../PluginProcessor.h"
 
 namespace ModelKeys
 {
-    class FXPanel : public juce::Component
+    class FXPanel : public juce::Component, private juce::Timer
     {
     public:
         FXPanel(PluginProcessor& p)
@@ -23,6 +24,15 @@ namespace ModelKeys
               reverbDampSlider("reverbDamp", "DAMP", p.getMidiLearnManager()),
               reverbMixSlider("reverbMix", "REV MIX", p.getMidiLearnManager())
         {
+            for (auto* graph : std::initializer_list<juce::Component*> { &preampGraph, &modulationGraph, &reverbGraph })
+                addAndMakeVisible(graph);
+            for (auto* s : { &chorusRateSlider, &chorusDepthSlider, &chorusMixSlider })
+                s->setAccent(CustomLookAndFeel::accentCyan);
+            for (auto* s : { &reverbSizeSlider, &reverbDampSlider, &reverbMixSlider })
+                s->setAccent(juce::Colour(0xffb9a7ff));
+            timerCallback();
+            startTimerHz(10);
+
             // Section 1: Preamp Saturation
             addAndMakeVisible(preampModeBox);
             preampModeBox.addItem("Clean", 1);
@@ -108,13 +118,13 @@ namespace ModelKeys
 
             g.setFont(juce::FontOptions(12.0f).withStyle("Bold"));
             g.setColour(CustomLookAndFeel::accentAmber);
-            g.drawText("ANALOG PREAMP", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 130, 16, juce::Justification::left, false);
+            g.drawText("PREAMP", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 130, 16, juce::Justification::left, false);
 
             g.setColour(CustomLookAndFeel::accentCyan);
             g.drawText("MODULATION FX", static_cast<int>(bounds.getX() + thirdW) + 10, static_cast<int>(bounds.getY()) + 6, 130, 16, juce::Justification::left, false);
 
-            g.setColour(CustomLookAndFeel::textBright);
-            g.drawText("REVERB ACOUSTICS", static_cast<int>(bounds.getX() + thirdW * 2.0f) + 10, static_cast<int>(bounds.getY()) + 6, 140, 16, juce::Justification::left, false);
+            g.setColour(juce::Colour(0xffb9a7ff));
+            g.drawText("REVERB", static_cast<int>(bounds.getX() + thirdW * 2.0f) + 10, static_cast<int>(bounds.getY()) + 6, 140, 16, juce::Justification::left, false);
         }
 
         void resized() override
@@ -128,6 +138,7 @@ namespace ModelKeys
             auto preArea = area.removeFromLeft(thirdW).reduced(4, 0);
             preampModeBox.setBounds(preArea.removeFromTop(24).reduced(2, 0));
             preArea.removeFromTop(4);
+            preampGraph.setBounds(takeGraphArea(preArea));
             const int preKnobW = preArea.getWidth() / 3;
             preampDriveSlider.setBounds(preArea.removeFromLeft(preKnobW).reduced(2));
             preampToneSlider.setBounds(preArea.removeFromLeft(preKnobW).reduced(2));
@@ -137,6 +148,7 @@ namespace ModelKeys
             auto modArea = area.removeFromLeft(thirdW).reduced(4, 0);
             modModeBox.setBounds(modArea.removeFromTop(24).reduced(2, 0));
             modArea.removeFromTop(4);
+            modulationGraph.setBounds(takeGraphArea(modArea));
             const int modKnobW = modArea.getWidth() / 3;
             chorusRateSlider.setBounds(modArea.removeFromLeft(modKnobW).reduced(2));
             chorusDepthSlider.setBounds(modArea.removeFromLeft(modKnobW).reduced(2));
@@ -146,6 +158,7 @@ namespace ModelKeys
             auto revArea = area.reduced(4, 0);
             reverbTypeBox.setBounds(revArea.removeFromTop(24).reduced(2, 0));
             revArea.removeFromTop(4);
+            reverbGraph.setBounds(takeGraphArea(revArea));
             const int revKnobW = revArea.getWidth() / 3;
             reverbSizeSlider.setBounds(revArea.removeFromLeft(revKnobW).reduced(2));
             reverbDampSlider.setBounds(revArea.removeFromLeft(revKnobW).reduced(2));
@@ -154,6 +167,18 @@ namespace ModelKeys
 
     private:
         PluginProcessor& processor;
+
+        void timerCallback() override
+        {
+            const bool echo = modModeBox.getSelectedId() == 7;
+            chorusRateSlider.setEcho(echo);
+            chorusRateSlider.setLabelText(echo ? "TIME" : "RATE");
+            chorusDepthSlider.setLabelText(echo ? "REPEATS" : "DEPTH");
+        }
+
+        PreampGraph preampGraph { processor };
+        ModulationGraph modulationGraph { processor };
+        ReverbGraph reverbGraph { processor };
 
         juce::ComboBox preampModeBox;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> preampModeAttach;

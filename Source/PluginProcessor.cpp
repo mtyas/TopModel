@@ -537,6 +537,8 @@ namespace ModelKeys
     {
         auto stateTree = apvts.copyState();
         std::unique_ptr<juce::XmlElement> xml(stateTree.createXml());
+        xml->setAttribute("editorWidth", editorWidth);
+        xml->setAttribute("editorHeight", editorHeight);
         xml->createNewChildElement("Tuning")->setAttribute("data", tuning.toText());
         xml->addChildElement(midiLearnManager.createXml().release());
         copyXmlToBinary(*xml, destData);
@@ -552,6 +554,10 @@ namespace ModelKeys
             tuning.fromText(savedTuning != nullptr ? savedTuning->getStringAttribute("data") : juce::String());
             if (const auto* map = xmlState->getChildByName(MidiLearnManager::xmlTag))
                 midiLearnManager.loadFromProject(*map);
+            editorWidth = xmlState->getIntAttribute("editorWidth", editorWidth);
+            editorHeight = xmlState->getIntAttribute("editorHeight", editorHeight);
+            xmlState->removeAttribute("editorWidth");
+            xmlState->removeAttribute("editorHeight");
             xmlState->deleteAllChildElementsWithTagName("Tuning");
             xmlState->deleteAllChildElementsWithTagName(MidiLearnManager::xmlTag);
             auto restored = juce::ValueTree::fromXml(*xmlState);

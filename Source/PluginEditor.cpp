@@ -23,9 +23,10 @@ namespace ModelKeys
         addAndMakeVisible(fxPanel);
         addAndMakeVisible(keyboardComponent);
 
-        setSize(1220, 760);
+        const int width = p.editorWidth, height = p.editorHeight; // setResizeLimits calls resized(), which stores the smallest size
         setResizable(true, true);
-        setResizeLimits(1040, 680, 1800, 1200);
+        setResizeLimits(1100, 700, 2200, 1400);
+        setSize(width, height);
     }
 
     PluginEditor::~PluginEditor()
@@ -40,6 +41,8 @@ namespace ModelKeys
 
     void PluginEditor::resized()
     {
+        processor.editorWidth = getWidth();
+        processor.editorHeight = getHeight();
         auto bounds = getLocalBounds();
 
         // 1. Header Bar at top
@@ -52,7 +55,7 @@ namespace ModelKeys
         auto contentArea = bounds.reduced(8, 4);
 
         // Visualizer at the top of content
-        visualizer.setBounds(contentArea.removeFromTop(150));
+        visualizer.setBounds(contentArea.removeFromTop(juce::jlimit(118, 220, contentArea.getHeight() / 4)));
         contentArea.removeFromTop(6);
 
         // Split remaining height equally into 2 rows

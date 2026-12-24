@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../CustomLookAndFeel.h"
 #include "../Controls/CustomRotarySlider.h"
+#include "PanelGraphs.h"
 #include "../../PluginProcessor.h"
 #include <vector>
 
@@ -32,6 +33,8 @@ namespace ModelKeys
 
             typeAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
                 processor.getAPVTS(), "exciterType", typeBox);
+
+            addAndMakeVisible(graph);
 
             // Add all sliders as children
             auto setupSlider = [this](CustomRotarySlider& slider, std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>& attach, const juce::String& paramId)
@@ -91,9 +94,8 @@ namespace ModelKeys
                 case ExciterType::Strike:
                     hardnessSlider.setLabelText("HARDNESS");
                     contactSlider.setLabelText("POSITION");
-                    stiffnessSlider.setLabelText("STIFFNESS");
                     strikeClickSlider.setLabelText("MALLET CLICK");
-                    activeSliders = { &hardnessSlider, &contactSlider, &stiffnessSlider, &strikeClickSlider };
+                    activeSliders = { &hardnessSlider, &strikeClickSlider, &contactSlider }; // stiffness is for picks only
                     break;
 
                 case ExciterType::Pluck:
@@ -101,7 +103,7 @@ namespace ModelKeys
                     contactSlider.setLabelText("POSITION");
                     stiffnessSlider.setLabelText("SNAP");
                     strikeClickSlider.setLabelText("PICK NOISE");
-                    activeSliders = { &hardnessSlider, &contactSlider, &stiffnessSlider, &strikeClickSlider };
+                    activeSliders = { &hardnessSlider, &stiffnessSlider, &strikeClickSlider, &contactSlider };
                     break;
 
                 case ExciterType::Bow:
@@ -109,7 +111,8 @@ namespace ModelKeys
                     bowForceSlider.setLabelText("BOW FORCE");
                     rosinGritSlider.setLabelText("ROSIN BITE");
                     contactSlider.setLabelText("BOW POS");
-                    activeSliders = { &bowSpeedSlider, &bowForceSlider, &rosinGritSlider, &contactSlider };
+                    hardnessSlider.setLabelText("BITE");
+                    activeSliders = { &bowSpeedSlider, &bowForceSlider, &rosinGritSlider, &hardnessSlider, &contactSlider };
                     break;
 
                 case ExciterType::Noise:
@@ -140,7 +143,7 @@ namespace ModelKeys
             // Header title
             g.setFont(juce::FontOptions(12.0f).withStyle("Bold"));
             g.setColour(CustomLookAndFeel::accentAmber);
-            g.drawText("EXCITER (CONTACT)", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 160, 16, juce::Justification::left, false);
+            g.drawText("EXCITER", static_cast<int>(bounds.getX()) + 10, static_cast<int>(bounds.getY()) + 6, 160, 16, juce::Justification::left, false);
         }
 
         void resized() override
@@ -151,6 +154,8 @@ namespace ModelKeys
             // Type selector at top of panel
             typeBox.setBounds(area.removeFromTop(24).reduced(4, 0));
             area.removeFromTop(6);
+
+            graph.setBounds(takeGraphArea(area));
 
             // Dynamically layout active rotary knobs evenly
             const int numActive = static_cast<int>(activeSliders.size());
@@ -191,5 +196,6 @@ namespace ModelKeys
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> scatterAttach;
 
         std::vector<CustomRotarySlider*> activeSliders;
+        ExciterGraph graph { processor };
     };
 }

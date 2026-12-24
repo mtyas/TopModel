@@ -19,6 +19,7 @@ namespace ModelKeys
         setColour(juce::PopupMenu::textColourId, textBright);
         setColour(juce::PopupMenu::highlightedBackgroundColourId, accentAmber.withAlpha(0.35f));
         setColour(juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+        setColour(juce::Slider::rotarySliderFillColourId, accentAmber);
         setColour(juce::ComboBox::backgroundColourId, bgCard);
         setColour(juce::ComboBox::textColourId, textBright);
         setColour(juce::ComboBox::outlineColourId, borderSubtle);
@@ -39,8 +40,11 @@ namespace ModelKeys
         const float rw = radius * 2.0f;
         const float angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
 
+        const bool lit = slider.isMouseOverOrDragging();
+        const auto accent = slider.findColour(juce::Slider::rotarySliderFillColourId).brighter(lit ? 0.25f : 0.0f);
+
         // 1. Background Track
-        const float trackWidth = 3.5f;
+        const float trackWidth = radius > 22.0f ? 3.5f : 2.8f;
         juce::Path bgTrack;
         bgTrack.addCentredArc(centreX, centreY, radius - trackWidth * 0.5f, radius - trackWidth * 0.5f,
                               0.0f, rotaryStartAngle, rotaryEndAngle, true);
@@ -54,16 +58,12 @@ namespace ModelKeys
             activeTrack.addCentredArc(centreX, centreY, radius - trackWidth * 0.5f, radius - trackWidth * 0.5f,
                                      0.0f, rotaryStartAngle, angle, true);
 
-            juce::Colour arcColor = accentAmber;
-            if (slider.getName().containsIgnoreCase("bow") || slider.getName().containsIgnoreCase("decay") || slider.getName().containsIgnoreCase("reverb"))
-                arcColor = accentCyan;
-
-            g.setColour(arcColor);
+            g.setColour(accent);
             g.strokePath(activeTrack, juce::PathStrokeType(trackWidth, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
         // 3. Dial Center Circle with metallic gradient & drop shadow
-        const float dialRadius = radius - 8.0f;
+        const float dialRadius = radius - (radius > 22.0f ? 7.0f : 5.0f);
         if (dialRadius > 4.0f)
         {
             g.setColour(juce::Colour(0x66000000));
@@ -75,7 +75,7 @@ namespace ModelKeys
             g.fillEllipse(centreX - dialRadius, centreY - dialRadius, dialRadius * 2.0f, dialRadius * 2.0f);
 
             // Rim
-            g.setColour(borderSubtle);
+            g.setColour(lit ? accent.withAlpha(0.5f) : borderSubtle);
             g.drawEllipse(centreX - dialRadius, centreY - dialRadius, dialRadius * 2.0f, dialRadius * 2.0f, 1.2f);
 
             // 4. Indicator Needle
@@ -86,7 +86,7 @@ namespace ModelKeys
             p.lineTo(centreX + std::sin(angle) * pointerLength,
                      centreY - std::cos(angle) * pointerLength);
 
-            g.setColour(accentAmber);
+            g.setColour(accent);
             g.strokePath(p, juce::PathStrokeType(2.5f, juce::PathStrokeType::beveled, juce::PathStrokeType::rounded));
         }
     }
@@ -198,5 +198,33 @@ namespace ModelKeys
             g.setColour(accentAmber);
             g.strokePath(tick, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
+    }
+
+    static juce::TextLayout layOutTooltip(const juce::String& text)
+    {
+        juce::AttributedString words;
+        words.setJustification(juce::Justification::centredLeft);
+        words.append(text, juce::FontOptions(13.0f), CustomLookAndFeel::textBright);
+        juce::TextLayout layout;
+        layout.createLayoutWithBalancedLineLengths(words, 300.0f);
+        return layout;
+    }
+
+    juce::Rectangle<int> CustomLookAndFeel::getTooltipBounds(const juce::String& text, juce::Point<int> screenPos, juce::Rectangle<int> parentArea)
+    {
+        const auto layout = layOutTooltip(text);
+        const int w = static_cast<int>(layout.getWidth() + 18.0f), h = static_cast<int>(layout.getHeight() + 12.0f);
+        return juce::Rectangle<int>(screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + 12) : screenPos.x + 20,
+                                    screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + 8) : screenPos.y + 20, w, h).constrainedWithin(parentArea);
+    }
+
+    void CustomLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text, int width, int height)
+    {
+        const auto area = juce::Rectangle<int>(width, height).toFloat();
+        g.setColour(bgCard.brighter(0.08f));
+        g.fillRect(area);
+        g.setColour(borderSubtle.brighter(0.4f));
+        g.drawRect(area, 1.0f);
+        layOutTooltip(text).draw(g, area.reduced(9.0f, 6.0f));
     }
 }

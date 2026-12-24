@@ -1,6 +1,7 @@
 #include "../PluginProcessor.h"
 #include "PlayingTests.h"
 #include "ABCompareTest.h"
+#include "PresetBoxTest.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <iomanip>
@@ -1144,6 +1145,14 @@ int main(int argc, char** argv)
         else
             std::cerr << "  ✗ MIDI learn failed (learned " << learned << ", high " << high << ", low " << low << ", cleared " << cleared << ")." << std::endl;
     }
+
+    std::cout << "\n[PRESETS] Search and favourites..." << std::endl;
+    testPresetBox([&](bool ok, const char* what)
+    {
+        totalTests++;
+        passedTests += ok ? 1 : 0;
+        std::cout << (ok ? "  ✓ " : "  ✗ ") << what << std::endl;
+    });
 
     std::cout << "\n[A/B] Two versions of the sound..." << std::endl;
     totalTests++;

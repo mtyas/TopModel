@@ -55,7 +55,7 @@ The TopModel interface is arranged into clear logical layers:
 - **Branding Badge**: TOPMODEL | PHYSICAL MODELING SYNTHESIZER | MTYAS.
 - **Category Filter Dropdown**: Quickly narrows presets down to All, Bass, Lead, Keys, Plucks, Pads, Percussion, or any user-created custom categories.
 - **Previous / Next Buttons (<, >)**: Steps sequentially through presets within the selected category filter.
-- **Preset Selector Dropdown**: Displays the active preset name. Clicking opens a menu of all matching presets.
+- **Preset Selector Dropdown**: Displays the active preset name. Click the name to open the list. Type to search in the names and categories; click a star to mark a favourite, and **Favourites** to see only those. A click or the up and down keys load a preset while the list stays open, so you can try one after the other. Return, a double-click, Escape or a click outside close it. The search always goes through every category.
 - **SAVE Button**:
   - Prompts a modal dialog to save the current sound.
   - Choose an existing category or type a new custom category name.

@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../CustomLookAndFeel.h"
+#include "../PresetBox.h"
 #include "../Controls/CustomRotarySlider.h"
 #include "../../PluginProcessor.h"
 #include "PlayPanel.h"
@@ -29,6 +30,16 @@ namespace ModelKeys
 
             addAndMakeVisible(presetBox);
             presetBox.onChange = [this]() { onPresetChanged(); };
+            // The box holds one category; its search goes through all of them
+            presetBox.allEntries = [this]()
+            {
+                juce::Array<PresetBox::Entry> entries;
+                const auto& all = processor.getPresetManager().getAllPresets();
+                for (int i = 0; i < static_cast<int>(all.size()); ++i)
+                    entries.add({ all[i].name, all[i].category, i + 1 });
+                return entries;
+            };
+            presetBox.choose = [this](int id) { processor.getPresetManager().selectPreset(id - 1); };
 
             addAndMakeVisible(prevBtn);
             prevBtn.setButtonText("<");
@@ -379,7 +390,7 @@ namespace ModelKeys
         PluginProcessor& processor;
 
         juce::ComboBox categoryBox;
-        juce::ComboBox presetBox;
+        PresetBox presetBox { "TopModel" };
         juce::TextButton prevBtn;
         juce::TextButton nextBtn;
         juce::TextButton saveBtn;

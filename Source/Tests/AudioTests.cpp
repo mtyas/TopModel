@@ -1,5 +1,6 @@
 #include "../PluginProcessor.h"
 #include "PlayingTests.h"
+#include "ABCompareTest.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <iomanip>
@@ -1143,6 +1144,16 @@ int main(int argc, char** argv)
         else
             std::cerr << "  ✗ MIDI learn failed (learned " << learned << ", high " << high << ", low " << low << ", cleared " << cleared << ")." << std::endl;
     }
+
+    std::cout << "\n[A/B] Two versions of the sound..." << std::endl;
+    totalTests++;
+    if (testABCompare<ModelKeys::PluginProcessor>() == 0)
+    {
+        std::cout << "  ✓ A and B are kept apart." << std::endl;
+        passedTests++;
+    }
+    else
+        std::cerr << "  ✗ A/B compare failed." << std::endl;
 
     playing.run();
     passedTests += playing.passed;

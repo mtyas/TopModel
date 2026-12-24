@@ -67,6 +67,7 @@ The TopModel interface is arranged into clear logical layers:
 - **MIDI LEARN Button**: When toggled ON, clicking any rotary knob primes it for MIDI CC mapping. Move any hardware MIDI controller knob to complete assignment.
 - **PLAY... Button**: Rolls, strumming, audio input, tuning, MPE and aftertouch (see section 10).
 - **UNDO / REDO Buttons**: Step backwards and forwards through parameter adjustments (also mapped to Ctrl+Z / Ctrl+Y).
+- **A B Button**: Keeps two versions of the sound to compare: click to switch, right-click to copy the one you hear to the other. B starts as a copy of A. MIDI assignments stay as they are, Undo starts afresh after a switch, and only the version you hear is saved with the project.
 - **VOICES Selector**: Sets polyphony limit (Mono, 2, 4, 8, 12, or 16 voices).
 - **MASTER Volume & LED Meters**: Adjusts final plugin output gain with true peak LED indicators (green $\rightarrow$ amber $\rightarrow$ red clipping).
 

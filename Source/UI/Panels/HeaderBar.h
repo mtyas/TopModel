@@ -53,6 +53,7 @@ namespace ModelKeys
             eraseBtn.onClick = [this]() { promptDeletePreset(); };
 
             // Undo / Redo
+            addAndMakeVisible(abBtn);
             addAndMakeVisible(undoBtn);
             undoBtn.setButtonText("UNDO");
             undoBtn.onClick = [this]() { processor.getUndoManager().undo(); };
@@ -194,9 +195,10 @@ namespace ModelKeys
             polyBox.setBounds(polyArea.withSizeKeepingCentre(88, 26));
 
             // Undo / Redo buttons
-            auto undoArea = area.removeFromRight(105);
+            auto undoArea = area.removeFromRight(144);
             undoBtn.setBounds(undoArea.removeFromLeft(48).withSizeKeepingCentre(44, 26));
             redoBtn.setBounds(undoArea.removeFromLeft(48).withSizeKeepingCentre(44, 26));
+            abBtn.setBounds(undoArea.removeFromLeft(40).withSizeKeepingCentre(36, 26));
 
             playBtn.setBounds(area.removeFromRight(64).withSizeKeepingCentre(58, 26));
 
@@ -384,6 +386,7 @@ namespace ModelKeys
         juce::TextButton eraseBtn;
 
         juce::TextButton undoBtn;
+        ABButton abBtn { processor.getABCompare() };
         juce::TextButton redoBtn;
         juce::TextButton learnBtn, playBtn;
 

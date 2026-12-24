@@ -7,6 +7,7 @@
 #include "Midi/MidiLearnManager.h"
 #include "Midi/MpeInput.h"
 #include "Tuning/NoteTuning.h"
+#include "UI/ABCompare.h"
 
 #if __has_include(<clap-juce-extensions/clap-juce-extensions.h>)
 #include <clap-juce-extensions/clap-juce-extensions.h>
@@ -66,6 +67,7 @@ namespace ModelKeys
 
         juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
         juce::UndoManager& getUndoManager() noexcept { return undoManager; }
+        ABCompare& getABCompare() noexcept { return abCompare; }
         PresetManager& getPresetManager() noexcept { return presetManager; }
         MidiLearnManager& getMidiLearnManager() noexcept { return midiLearnManager; }
         VoiceManager& getVoiceManager() noexcept { return voiceManager; }
@@ -95,6 +97,7 @@ namespace ModelKeys
         VoiceManager voiceManager;
         PresetManager presetManager;
         MidiLearnManager midiLearnManager;
+        ABCompare abCompare { *this, { MidiLearnManager::xmlTag } };
         juce::MidiKeyboardState keyboardState;
         MpeInput mpe;
         NoteTuning tuning;

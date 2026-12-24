@@ -533,6 +533,7 @@ namespace ModelKeys
                     if (!restored.getChildWithProperty("id", param->paramID).isValid())
                         restored.appendChild(juce::ValueTree("PARAM", { { "id", param->paramID }, { "value", param->convertFrom0to1(param->getDefaultValue()) } }), nullptr);
             apvts.replaceState(restored);
+            abCompare.projectLoaded();
         }
     }
 }

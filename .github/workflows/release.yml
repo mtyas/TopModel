@@ -2,8 +2,10 @@ name: Release TopModel
 
 on:
   push:
+    branches: [ main ]
     tags:
       - 'v*'
+  pull_request:
   workflow_dispatch:
     inputs:
       release_tag:
@@ -134,6 +136,10 @@ jobs:
               codesign --verify --strict "$b"
             done
 
+      - name: Validate plugins (pluginval, clap-validator)
+        shell: bash
+        run: .github/scripts/validate-plugins.sh build
+
       - name: Package Binaries (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -170,6 +176,8 @@ jobs:
 
   release:
     name: Publish Release
+    # Pushes and pull requests only build and test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     permissions:

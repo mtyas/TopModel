@@ -98,3 +98,7 @@ target_link_libraries(ModelKeys_Tests PRIVATE
     juce::juce_gui_extra
     juce_recommended_config_flags
 )
+# Windows gives a program 1 MB of stack, macOS and Linux 8 MB. The tests keep whole plugins there
+if(MSVC)
+    target_link_options(ModelKeys_Tests PRIVATE /STACK:8388608)
+endif()

@@ -77,37 +77,33 @@ jobs:
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 
       - name: Build All Targets
+        shell: bash
         run: |
-          cmake --build build --config Release --parallel
+          .github/scripts/run.sh cmake --build build --config Release --parallel 4
 
       - name: Run Tests (Windows)
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          if (Test-Path ./build/Release/ModelKeys_Tests.exe) {
-            ./build/Release/ModelKeys_Tests.exe
-          } elseif (Test-Path ./build/ModelKeys_Tests.exe) {
-            ./build/ModelKeys_Tests.exe
-          } else {
-            Get-ChildItem -Path build -Recurse -Filter "ModelKeys_Tests.exe" | Select-Object -First 1 | ForEach-Object { & $_.FullName }
-          }
+        shell: bash
+        run: .github/scripts/run.sh "$(find build -name ModelKeys_Tests.exe -type f | head -n 1)"
 
       - name: Run Tests (macOS)
         if: runner.os == 'macOS'
+        shell: bash
         run: |
           if [ -f ./build/Release/ModelKeys_Tests ]; then
-            ./build/Release/ModelKeys_Tests
+            .github/scripts/run.sh ./build/Release/ModelKeys_Tests
           else
-            ./build/ModelKeys_Tests
+            .github/scripts/run.sh ./build/ModelKeys_Tests
           fi
 
       - name: Run Tests (Linux)
         if: runner.os == 'Linux'
+        shell: bash
         run: |
           if [ -f ./build/Release/ModelKeys_Tests ]; then
-            xvfb-run -a ./build/Release/ModelKeys_Tests
+            .github/scripts/run.sh xvfb-run -a ./build/Release/ModelKeys_Tests
           else
-            xvfb-run -a ./build/ModelKeys_Tests
+            .github/scripts/run.sh xvfb-run -a ./build/ModelKeys_Tests
           fi
 
       - name: Package Binaries (Windows)

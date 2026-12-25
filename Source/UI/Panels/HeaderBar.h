@@ -69,7 +69,7 @@ namespace ModelKeys
             addAndMakeVisible(abBtn);
             addAndMakeVisible(undoBtn);
             undoBtn.setButtonText("UNDO");
-            undoBtn.onClick = [this]() { processor.getUndoManager().undo(); };
+            undoBtn.onClick = [this]() { processor.undoLastChange(); };
 
             addAndMakeVisible(redoBtn);
             redoBtn.setButtonText("REDO");

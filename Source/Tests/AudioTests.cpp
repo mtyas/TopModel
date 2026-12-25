@@ -1,6 +1,7 @@
 #include "../PluginProcessor.h"
 #include "PlayingTests.h"
 #include "ABCompareTest.h"
+#include "UndoTest.h"
 #include "PresetBoxTest.h"
 #include "BodyRecordingTests.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1172,6 +1173,16 @@ int main(int argc, char** argv)
     }
     else
         std::cerr << "  ✗ A/B compare failed." << std::endl;
+
+    std::cout << "\n[Undo] Straight after a change..." << std::endl;
+    totalTests++;
+    if (testUndoStraightAfterChange<ModelKeys::PluginProcessor>() == 0)
+    {
+        std::cout << "  ✓ Undo takes back the change just made." << std::endl;
+        passedTests++;
+    }
+    else
+        std::cerr << "  ✗ Undo straight after a change failed." << std::endl;
 
     playing.run();
     passedTests += playing.passed;

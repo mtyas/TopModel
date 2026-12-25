@@ -83,7 +83,7 @@ namespace ModelKeys
         // Undo: Ctrl+Z
         if (key.getModifiers().isCommandDown() && !key.getModifiers().isShiftDown() && key.getKeyCode() == 'Z')
         {
-            processor.getUndoManager().undo();
+            processor.undoLastChange();
             return true;
         }
 

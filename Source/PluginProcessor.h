@@ -69,6 +69,8 @@ namespace ModelKeys
         int editorWidth = 1240, editorHeight = 820; // of the window, saved with the project
 
         juce::UndoManager& getUndoManager() noexcept { return undoManager; }
+        /** Takes back the last change. Changes made with the controls are only recorded a moment later, so record them first */
+        bool undoLastChange() { apvts.copyState(); return undoManager.undo(); }
         ABCompare& getABCompare() noexcept { return abCompare; }
         PresetManager& getPresetManager() noexcept { return presetManager; }
         MidiLearnManager& getMidiLearnManager() noexcept { return midiLearnManager; }

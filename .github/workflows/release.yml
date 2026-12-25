@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.1.0)'
         required: false
-        default: 'v1.0.0'
+        default: 'v1.1.0'
 
 permissions:
   contents: write
@@ -218,6 +218,14 @@ jobs:
             - 🪟 **Windows (x64)**: [`TopModel-Windows.zip`](https://github.com/mtyas/TopModel/releases/download/${{ steps.tag_info.outputs.tag }}/TopModel-Windows.zip)
             - 🍏 **macOS (Universal arm64 + x86_64)**: [`TopModel-macOS.zip`](https://github.com/mtyas/TopModel/releases/download/${{ steps.tag_info.outputs.tag }}/TopModel-macOS.zip)
             - 🐧 **Linux (x64)**: [`TopModel-Linux.tar.gz`](https://github.com/mtyas/TopModel/releases/download/${{ steps.tag_info.outputs.tag }}/TopModel-Linux.tar.gz)
+
+            ### New in this version
+            - **A redesigned window** that scales, with a picture you can drag in every section and calmer colours.
+            - **One string per key** that can be struck again while it rings, real pedals, rolls and strumming.
+            - **Morph between resonators**, and prepared strings.
+            - **Your own recording** as the instrument's body, and audio input to shake the strings.
+            - **MPE and tunings**, search and favourites for presets, and A/B compare.
+            - Fixed: stuck notes and loose MIDI timing. Lower CPU use.
 
             ### Highlights
             - **100% Real-Time Mathematical Simulation**: No samples, zero static wavetables.

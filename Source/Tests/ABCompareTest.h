@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "../UI/Controls/ControlInfo.h"
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -74,6 +75,37 @@ int testABCompare(const juce::String& ignoredName = {})
         check(editor != nullptr && editor->getWidth() > 0, "the window opens on random settings");
         scramble(p);
         p.editorBeingDeleted(editor.get());
+    }
+
+    // The window keeps its size with the project
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditorIfNeeded());
+        editor->setSize(1500, 900);
+        juce::MemoryBlock saved;
+        p.getStateInformation(saved);
+        editor->setSize(1200, 800);
+        p.editorBeingDeleted(editor.get());
+        editor.reset();
+        p.setStateInformation(saved.getData(), (int) saved.getSize());
+        editor.reset(p.createEditorIfNeeded());
+        check(editor->getWidth() == 1500 && editor->getHeight() == 900, "the window size comes back with the project");
+        p.editorBeingDeleted(editor.get());
+    }
+
+    // What a knob shows can be typed back in
+    for (auto* param : p.getParameters())
+    {
+        const auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(param);
+        if (ranged == nullptr || dynamic_cast<const juce::AudioParameterFloat*>(ranged) == nullptr) continue;
+        const auto id = ranged->getParameterID();
+        for (const bool echo : { false, true })
+            for (const float at : { 0.0f, 0.37f, 1.0f })
+            {
+                const auto unit = ModelKeys::ControlInfo::unitOf(id, echo);
+                const auto text = ModelKeys::ControlInfo::text(ranged->convertFrom0to1(at), unit);
+                const auto again = ModelKeys::ControlInfo::text(ModelKeys::ControlInfo::value(text, unit), unit);
+                check(text == again, ("typing " + text + " into " + id + " gave " + again).toRawUTF8());
+            }
     }
     return failures;
 }

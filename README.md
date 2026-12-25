@@ -2,7 +2,7 @@
 
 **Physical Modeling Synthesizer** | Created by **mtyas**
 
-[![Presets](https://img.shields.io/badge/Presets-208_Handcrafted_Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#preset-library)
+[![Presets](https://img.shields.io/badge/Presets-208_Handcrafted_Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#11-preset-library-directory)
 [![Latest Release](https://img.shields.io/github/v/release/mtyas/TopModel?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/TopModel/releases/latest)
 [![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
 [![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](LICENSE)
@@ -12,12 +12,12 @@
 > ### 🎵 Immediate Musical Playability: 208 Handcrafted Factory Presets
 > **You do not need a degree in acoustic physics to create expressive, organic instruments.**
 > TopModel ships with **208 production-ready, handcrafted factory presets** spanning 6 inspiring categories:
-> - 🎹 **Keys (35)**: Living electro-acoustic pianos, Rhodes-style cantilever tines, and vintage Wurlitzer reeds with mechanical knock.
-> - 🎸 **Plucks & Strings (42)**: Harps, kotos, nylon/steel guitars, and acoustic soundboard blooms with plectrum angle control.
-> - 🎻 **Bowed & Continuous (32)**: Expressive cellos, fiddles, and bowed plates with authentic rosin hair bite.
-> - 🥁 **Percussion & Mallets (36)**: Tuned marimba bars, vibraphones, steelpans, and dynamic acoustic drum skins.
-> - 🔊 **Bass (27)**: Deep upright basses, thumb plucks, and aggressive resonant acoustic subs.
-> - 🌌 **Pads & Textures (30)**: Sympathetic soundboard washes, ethereal crystalline plates, and harmonic drones.
+> - 🎹 **Keys (41)**: Living electro-acoustic pianos, Rhodes-style cantilever tines, and vintage Wurlitzer reeds with mechanical knock.
+> - 🎸 **Plucks & Strings (33)**: Harps, kotos, nylon/steel guitars, and acoustic soundboard blooms with plectrum angle control.
+> - 🎻 **Leads (32)**: Singing bowed plates, soaring tube leads and crystalline tine soloists.
+> - 🥁 **Percussion & Mallets (37)**: Tuned marimba bars, vibraphones, steelpans, and dynamic acoustic drum skins.
+> - 🔊 **Bass (32)**: Deep upright basses, thumb plucks, and aggressive resonant acoustic subs.
+> - 🌌 **Pads & Textures (33)**: Sympathetic soundboard washes, ethereal crystalline plates, and harmonic drones.
 > 
 > *Load a patch, touch your keyboard, and play. The physics happen automatically under your fingers.*
 
@@ -30,7 +30,7 @@
 > ### ⚡ Quick Action & Links
 > - [📥 **Download Pre-Built Binaries (Windows / macOS / Linux)**](https://github.com/mtyas/TopModel/releases/latest)
 > - [📖 **Read Full User Manual (`docs/MANUAL.md`)**](docs/MANUAL.md)
-> - [🎛️ **Studio Ecosystem Routing (Pairs Well With)**](#-pairs-well-with-studio-ecosystem-synergy)
+> - [🎛️ **Studio Ecosystem Routing (Pairs Well With)**](#️-pairs-well-with-studio-ecosystem-synergy)
 
 ---
 
@@ -104,10 +104,12 @@ TopModel is part of the **MTYAS Audio Suite** and thrives when connected to gene
 
 ## 📸 Interface & Panel Architecture
 
+Every section draws what it does to the sound, and **every one of those pictures can be edited by dragging it**: the force on the string, the partials, the decay, the body, the pickup, the preamp, the modulation and the reverb tail. At the top, drag the hammer, the pickup or the object on the string to where you want it. Click a value to type it, hold Shift for fine steps, double-click for the default. The window can be resized and everything grows with it.
+
 | Exciter & Resonator Modeling | Acoustic Body & Transducer Pickups |
 | :---: | :---: |
 | ![Exciter & Resonator](docs/images/exciter_resonator.png) | ![Body & Transducers](docs/images/body_pickup_fx.png) |
-| *4 physical exciters (Hammer, Pluck, Bow, Granular Noise) feeding 7 physical resonator geometries with non-linear tension stretch.* | *10 acoustic bodies (Piano Soundboard, Cello, Rhodes, Drum Shell) and 5 transducers (Magnetic Single-Coil, Piezo, Studio Mic).* |
+| *4 exciters (hammer, pick, bow, grains) and 7 resonators. The pictures show the force on the string, the partials, and how long they ring.* | *9 acoustic bodies or your own recording, and 5 pickups. The curves show what the body adds and what the pickup hears.* |
 
 | Real-Time Physical Modal Visualizer | Studio Multi-FX Suite |
 | :---: | :---: |

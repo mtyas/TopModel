@@ -66,6 +66,8 @@ namespace ModelKeys
         void setStateInformation(const void* data, int sizeInBytes) override;
 
         juce::AudioProcessorValueTreeState& getAPVTS() noexcept { return apvts; }
+        int editorWidth = 1240, editorHeight = 820; // of the window, saved with the project
+
         juce::UndoManager& getUndoManager() noexcept { return undoManager; }
         ABCompare& getABCompare() noexcept { return abCompare; }
         PresetManager& getPresetManager() noexcept { return presetManager; }

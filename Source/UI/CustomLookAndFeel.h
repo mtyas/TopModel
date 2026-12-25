@@ -31,6 +31,9 @@ namespace ModelKeys
                                const juce::String& shortcutKeyText,
                                const juce::Drawable* icon, const juce::Colour* textColour) override;
 
+        juce::Rectangle<int> getTooltipBounds(const juce::String& text, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override;
+        void drawTooltip(juce::Graphics& g, const juce::String& text, int width, int height) override;
+
         // Color Palette
         static const juce::Colour bgDark;
         static const juce::Colour bgPanel;

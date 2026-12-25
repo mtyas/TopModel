@@ -23,9 +23,10 @@ namespace ModelKeys
         addAndMakeVisible(fxPanel);
         addAndMakeVisible(keyboardComponent);
 
-        setSize(1220, 760);
+        const int width = p.editorWidth, height = p.editorHeight; // setResizeLimits calls resized(), which stores the smallest size
         setResizable(true, true);
-        setResizeLimits(1040, 680, 1800, 1200);
+        setResizeLimits(1100, 700, 2200, 1400);
+        setSize(width, height);
     }
 
     PluginEditor::~PluginEditor()
@@ -40,7 +41,14 @@ namespace ModelKeys
 
     void PluginEditor::resized()
     {
-        auto bounds = getLocalBounds();
+        processor.editorWidth = getWidth();
+        processor.editorHeight = getHeight();
+
+        // Beyond the standard size everything grows, text included
+        const float scale = juce::jlimit(1.0f, 2.0f, juce::jmin(getWidth() / 1240.0f, getHeight() / 820.0f));
+        for (auto* part : std::initializer_list<juce::Component*> { &headerBar, &visualizer, &exciterPanel, &resonatorPanel, &bodyPickupPanel, &fxPanel, &keyboardComponent })
+            part->setTransform(juce::AffineTransform::scale(scale));
+        auto bounds = juce::Rectangle<int>(juce::roundToInt(getWidth() / scale), juce::roundToInt(getHeight() / scale));
 
         // 1. Header Bar at top
         headerBar.setBounds(bounds.removeFromTop(62));
@@ -52,7 +60,7 @@ namespace ModelKeys
         auto contentArea = bounds.reduced(8, 4);
 
         // Visualizer at the top of content
-        visualizer.setBounds(contentArea.removeFromTop(150));
+        visualizer.setBounds(contentArea.removeFromTop(juce::jlimit(118, 220, contentArea.getHeight() / 4)));
         contentArea.removeFromTop(6);
 
         // Split remaining height equally into 2 rows

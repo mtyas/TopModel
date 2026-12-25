@@ -6,9 +6,9 @@ namespace ModelKeys
     const juce::Colour CustomLookAndFeel::bgPanel       = juce::Colour(0xff14171d);
     const juce::Colour CustomLookAndFeel::bgCard        = juce::Colour(0xff1b2028);
     const juce::Colour CustomLookAndFeel::borderSubtle  = juce::Colour(0xff2a313d);
-    const juce::Colour CustomLookAndFeel::accentAmber   = juce::Colour(0xffff9d00);
-    const juce::Colour CustomLookAndFeel::accentCyan    = juce::Colour(0xff00d5ff);
-    const juce::Colour CustomLookAndFeel::accentOrange  = juce::Colour(0xffff5500);
+    const juce::Colour CustomLookAndFeel::accentAmber   = juce::Colour(0xffe1aa51);
+    const juce::Colour CustomLookAndFeel::accentCyan    = juce::Colour(0xff51c9e1);
+    const juce::Colour CustomLookAndFeel::accentOrange  = juce::Colour(0xffe18151);
     const juce::Colour CustomLookAndFeel::textBright    = juce::Colour(0xffe6edf3);
     const juce::Colour CustomLookAndFeel::textDimmed    = juce::Colour(0xff8b949e);
 

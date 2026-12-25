@@ -20,8 +20,8 @@ namespace ModelKeys
             keyboard.setColour(juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour(0xFFEBEAE4)); // Warm ivory
             keyboard.setColour(juce::MidiKeyboardComponent::blackNoteColourId, juce::Colour(0xFF1A1A1E)); // Matte ebony
             keyboard.setColour(juce::MidiKeyboardComponent::keySeparatorLineColourId, juce::Colour(0xFF28282E));
-            keyboard.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, juce::Colour(0x33FFB300)); // Subtle amber glow
-            keyboard.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, juce::Colour(0x88FFB300));     // Amber keypress
+            keyboard.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, juce::Colour(0x33e1b651)); // Subtle amber glow
+            keyboard.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, juce::Colour(0x88e1b651));     // Amber keypress
             keyboard.setColour(juce::MidiKeyboardComponent::upDownButtonBackgroundColourId, CustomLookAndFeel::bgDark);
 
             addAndMakeVisible(keyboard);

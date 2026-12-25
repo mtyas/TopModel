@@ -43,7 +43,12 @@ namespace ModelKeys
     {
         processor.editorWidth = getWidth();
         processor.editorHeight = getHeight();
-        auto bounds = getLocalBounds();
+
+        // Beyond the standard size everything grows, text included
+        const float scale = juce::jlimit(1.0f, 2.0f, juce::jmin(getWidth() / 1240.0f, getHeight() / 820.0f));
+        for (auto* part : std::initializer_list<juce::Component*> { &headerBar, &visualizer, &exciterPanel, &resonatorPanel, &bodyPickupPanel, &fxPanel, &keyboardComponent })
+            part->setTransform(juce::AffineTransform::scale(scale));
+        auto bounds = juce::Rectangle<int>(juce::roundToInt(getWidth() / scale), juce::roundToInt(getHeight() / scale));
 
         // 1. Header Bar at top
         headerBar.setBounds(bounds.removeFromTop(62));

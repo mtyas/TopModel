@@ -38,11 +38,19 @@ Because every vibration is simulated dynamically:
 ![Full TopModel UI](images/topmodel_full.png)
 
 The TopModel interface is arranged into clear logical layers:
-1. **Header Bar**: Preset selection, category filtering, preset saving/erasing, undo/redo, voice polyphony, and master output metering.
+1. **Header Bar**: Preset selection, category filtering, preset saving/deleting, undo/redo, voice polyphony, and master output metering.
 2. **Physical Scope / Visualizer**: Real-time display of the vibrating standing wave, exciter contact point, and pickup sensor.
 3. **Synthesis Row 1**: Exciter Engine (left) and Resonator Modal Bank (right).
 4. **Synthesis Row 2**: Body & Pickup Transduction (left) and Multi-FX Engine (right).
 5. **Interactive Keyboard**: Full 88-key responsive layout with pitch bend and mod wheel response.
+
+### Knobs, Values and Pictures
+
+- **Knobs**: Drag up or down. Hold **Shift** for fine steps and **double-click** for the default.
+- **Values**: Every knob shows its value underneath. Click the value to type one, with its unit if you like (`250 ms`, `2 s`, `40 %`). Return accepts it and Escape cancels.
+- **Right-click** a knob to reset it, to type a value or for MIDI learn.
+- **Pictures**: Each section draws what its knobs do to the sound, and you can drag in all of them. While you point at a picture, it names the two knobs it moves and shows their values. Shift moves finely, a double-click goes back to the defaults.
+- **Size**: Drag the bottom right corner. Everything grows with the window, and the size is saved with your project.
 
 ---
 
@@ -60,13 +68,13 @@ The TopModel interface is arranged into clear logical layers:
   - Prompts a modal dialog to save the current sound.
   - Choose an existing category or type a new custom category name.
   - Saving under the name of an existing pre-built factory preset safely stores a user override in %LOCALAPPDATA%/TopModel/Presets/.
-- **DEL Button**:
+- **DELETE Button**:
   - Prompts a confirmation dialog to permanently erase the currently selected preset.
   - Erasing a user preset deletes its XML file from disk.
   - Erasing a factory preset records its name in deleted_presets.txt, persistently removing it from the browser while leaving the base binary intact.
 - **MIDI LEARN Button**: When toggled ON, clicking any rotary knob primes it for MIDI CC mapping. Move any hardware MIDI controller knob to complete assignment.
 - **PLAY... Button**: Rolls, strumming, audio input, tuning, MPE and aftertouch (see section 10).
-- **UNDO / REDO Buttons**: Step backwards and forwards through parameter adjustments (also mapped to Ctrl+Z / Ctrl+Y).
+- **UNDO / REDO Buttons**: Step backwards and forwards through parameter adjustments (also Ctrl/Cmd+Z, and Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z).
 - **A B Button**: Keeps two versions of the sound to compare: click to switch, right-click to copy the one you hear to the other. B starts as a copy of A. MIDI assignments stay as they are, Undo starts afresh after a switch, and only the version you hear is saved with the project.
 - **VOICES Selector**: Sets polyphony limit (Mono, 2, 4, 8, 12, or 16 voices).
 - **MASTER Volume & LED Meters**: Adjusts final plugin output gain with true peak LED indicators (green $\rightarrow$ amber $\rightarrow$ red clipping).
@@ -86,11 +94,11 @@ The top visualizer is a physical oscilloscope driven by the instantaneous vibrat
   - *String*: Fixed bridge mounts at both ends with sinusoidal spatial harmonics.
 - **Exciter Indicator (Amber)**:
   - Shows current excitation contact position (contactPos).
-  - **Draggable**: Drag the exciter left or right in the visualizer to change contact position in real time!
+  - **Draggable**: Drag it left or right to change where the string is struck, plucked or bowed, and up or down for its hardness (the force of the bow, or the density of the grains). Double-click for the defaults, and Undo brings the old place back.
   - Animates hammer strike impact and spring rebound, bow stick-slip horizontal draw, and particle clusters.
 - **Pickup Indicator (Orange)**:
   - Shows current transducer position (pickupPos).
-  - **Draggable**: Drag the pickup probe along the body to sweep through acoustic nodal nulls.
+  - **Draggable**: Drag the pickup along the body to sweep through the places where some partials stand still, and up or down for its drive.
   - Displays dynamic magnetic flux rings that breathe with passing vibration displacement.
 
 ---
@@ -100,6 +108,8 @@ The top visualizer is a physical oscilloscope driven by the instantaneous vibrat
 ![Exciter Panel](images/panel_exciter.png)
 
 The Exciter models the physical contact force $F_c(t)$ delivered into the resonator.
+
+The picture shows the **force on the string** over time for the current settings. Drag it: Click and Hardness for the hammer, Snap and Hardness for the pick, Speed and Force for the bow, Scatter and Density for the grains.
 
 ### Exciter Types
 
@@ -117,10 +127,11 @@ The Exciter models the physical contact force $F_c(t)$ delivered into the resona
 
 - **Hardness**: Controls the elasticity of the contact head (0.0 = soft felt, 1.0 = hard wood/metal).
 - **Position**: Normalized physical contact point along the resonator length ($0.02$ to $0.98$).
-- **Stiffness**: Spring constant of the contact material during collision.
-- **Mallet Click / Strike Click**: High-frequency acoustic transient level generated on initial impact.
-- **Rosin Grit (Bow Mode)**: Microscopic friction roughness of the bow hair.
-- **Particle Density / Scatter (Noise Mode)**: Frequency and spatial spread of granular impacts.
+- **Snap (Pluck)**: How suddenly the pick lets go.
+- **Bow Speed / Bow Force (Bow)**: How fast the bow is drawn and how hard it presses. **Bite** sets how hard it grips at the start.
+- **Mallet Click / Pick Noise**: High-frequency acoustic transient level generated on initial impact.
+- **Rosin Bite (Bow)**: Microscopic friction roughness of the bow hair.
+- **Density / Scatter (Noise)**: Frequency and spatial spread of granular impacts.
 
 ---
 
@@ -142,15 +153,24 @@ $$\ddot{x}_m + 2\gamma_m \dot{x}_m + \omega_m^2 x_m = \frac{1}{m_{eff}} (F_c \cd
 6. **Clamped Reed**: Electrostatic reed (Wurlitzer) with prominent odd harmonics ($1, 3, 5, 7$).
 7. **Steelpan Shell**: Tuned concave steelpan surface with octave and fifth overtone coupling.
 
+### Pictures
+
+- **Partials of a C4**: Which overtones ring, and how strongly. Drag for the brightness and, depending on the resonator, the inharmonicity, the material or the muffling.
+- **How long it rings**: Drag for the decay and the damper.
+- **Pitch after the stroke** (membrane): Drag for how far the pitch falls and how long that takes.
+
 ### Parameters
 
-- **Decay Time**: Master acoustic decay duration ($0.02\text{ s}$ to $8.0\text{ s}$).
-- **Pitch Bend / Drop**: Downward membrane tension pitch drop amount (semitones).
-- **Bend Time**: Rate of pitch drop decay.
-- **Tension / Tone (Brightness)**: Frequency-dependent damping coefficient $\gamma_m$.
-- **Muffle (Inharmonicity)**: Controls the stiffness dispersion factor $B$.
-- **Beating Bloom**: Amplitude of detuned orthogonal twin modes ($y_1, y_2$) creating natural acoustic chorusing and phase beating.
-- **Material Balance**: Balances metallic vs. wooden modal damping profiles.
+The knobs follow the resonator, and some names change with it. The membrane, for example, has Tension / Tone and Muffle, and the tine has Tine Bell and Tonebar Sustain.
+
+- **Decay**: Master acoustic decay duration ($0.02\text{ s}$ to $8.0\text{ s}$).
+- **Pitch Bend** (membrane): How far the pitch falls after a hard stroke, in semitones.
+- **Bend Time** (membrane): How long that fall takes.
+- **Brightness**: How strong the high partials are (frequency-dependent damping $\gamma_m$).
+- **Inharmonic** (string, plate): Pushes the partials away from a harmonic series, towards piano wire and then bells (the stiffness factor $B$).
+- **Damper**: What is left ringing when you let go of the key.
+- **Beat / Bloom**: Amplitude of detuned orthogonal twin modes ($y_1, y_2$) creating natural acoustic chorusing and phase beating.
+- **Material**: Balances metallic vs. wooden modal damping profiles.
 
 ### Morphing
 
@@ -158,7 +178,7 @@ The second list picks another shape, and the **MORPH** knob turns the resonator 
 
 ### Prepared Strings
 
-The third list fixes something to the string (or bar, or skin). **SIZE** and **PLACE** appear once an object is chosen, and the visualizer shows it riding on the string.
+The third list fixes something to the string (or bar, or skin). **SIZE** and **PLACE** appear once an object is chosen, and the visualizer shows it riding on the string. Drag it there: sideways for the place, up or down for the size.
 
 | Object | What it does |
 | :--- | :--- |
@@ -174,6 +194,8 @@ A partial that stands still at the object's place doesn't notice it. At 50 % tha
 ## 7. Acoustic Body & Transduction (Pickups)
 
 ![Body & Pickup Panel](images/panel_body_pickup.png)
+
+The two curves show what the body adds and what the pickup hears. Drag the first for Size and Resonance, the second for Tone and Drive.
 
 ### Acoustic Body Coupling
 
@@ -202,6 +224,8 @@ Converts mechanical vibration into an electrical audio signal:
 ## 8. Effects Suite (Preamp, Modulation, Reverb)
 
 ![FX Panel](images/panel_fx.png)
+
+Each effect has its picture: what the preamp does to a wave, the movement of the modulation (or the echoes of the tape delay), and the tail of the reverb. Drag them for Tone and Drive, Rate and Depth, Size and Damp.
 
 ### Analog Preamp
 
@@ -268,7 +292,7 @@ Converts mechanical vibration into an electrical audio signal:
   - Smoothly bends fundamental frequency in real time **during note sustain and decay** without clicks or mode resets.
 - **MIDI Learn**:
   - Click MIDI LEARN in the header bar.
-  - Click any rotary knob on the interface.
+  - Click any rotary knob on the interface. (Or right-click a knob and choose MIDI learn.)
   - Move a physical fader or knob on your hardware controller to bind CC instantly.
   - CC badges (e.g. CC74) appear automatically in the corner of mapped knobs.
   - Mappings are saved in your project, and are also what new instances start with. Opening a project doesn't change what new instances start with.

@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include "FactoryPresets.h"
+#include <memory>
 
 namespace ModelKeys
 {
@@ -36,17 +37,28 @@ namespace ModelKeys
         void nextPreset(const std::string& categoryFilter = "All");
         void prevPreset(const std::string& categoryFilter = "All");
 
+        /** Saved by the user, or a factory preset that the user has replaced. */
+        bool isOwn(int index) const;
+        juce::StringArray getOwnCategories() const;
+        bool renamePreset(int index, const std::string& newName);
+
         bool saveUserPreset(const std::string& name, const std::string& category = "User");
         bool deletePreset(int index);
         bool deletePresetByName(const std::string& name);
         bool deleteUserPreset(const std::string& name) { return deletePresetByName(name); }
         void restoreFactoryPresets();
 
+        /** Up to version 1.1 the flutter had no controls of its own. This is what the Rate knob made of it. */
+        static float oldFlutterRate(float rateKnob) { return juce::jlimit(1.0f, 60.0f, 5.5f + 4.0f * rateKnob); }
+
         void applyPresetToAPVTS(const Preset& preset);
 
         // The recorded body lives in the state beside the parameters
         static constexpr const char* bodyRecordingProperty = "bodyRecording";
         static constexpr const char* bodyRecordingNameProperty = "bodyRecordingName";
+        static constexpr const char* presetNameProperty = "presetName";
+        /** Shows the name of the preset that the project was made from. */
+        void projectLoaded();
         void setBodyRecording(const juce::String& data, const juce::String& name);
 
     private:
@@ -59,7 +71,9 @@ namespace ModelKeys
 
         std::vector<Preset> presets;
         std::vector<std::string> categories;
+        std::vector<std::string> own; // names
         int currentPresetIndex = 0;
+        std::shared_ptr<int> life = std::make_shared<int>(0);
 
         juce::ListenerList<Listener> listeners;
     };

@@ -119,21 +119,13 @@ namespace ModelKeys
             }
         }
 
-        // 4. Rebuild categories (preserve standard order: All, Bass, Lead, Keys, Plucks, Pads, Percussion, then custom)
-        categories.clear();
-        categories.push_back("All");
-        const std::vector<std::string> standardOrder = { "Bass", "Lead", "Keys", "Plucks", "Pads", "Percussion" };
-        for (const auto& stdCat : standardOrder)
-        {
-            bool hasCat = false;
-            for (const auto& p : presets)
-            {
-                if (p.category == stdCat) { hasCat = true; break; }
-            }
-            if (hasCat)
-                categories.push_back(stdCat);
-        }
+        own.clear();
+        for (const auto& file : presetFiles)
+            if (const auto xml = juce::parseXML(file); xml != nullptr && (xml->hasTagName("TopModelPreset") || xml->hasTagName("ModelKeysPreset")))
+                own.push_back(xml->getStringAttribute("name", file.getFileNameWithoutExtension()).toStdString());
 
+        // 4. The categories, in the order of the presets
+        categories.assign(1, "All");
         for (const auto& p : presets)
         {
             if (std::find(categories.begin(), categories.end(), p.category) == categories.end())
@@ -228,7 +220,12 @@ namespace ModelKeys
 
         // Older presets don't know these, and must sound as they always have
         auto parameters = preset.parameters;
-        for (const char* id : { "rollRate", "strumTime", "inputMode", "inputLevel", "morphTo", "morph", "prepObject", "prepAmount", "prepPos" })
+        if (parameters.count("flutterDepth") == 0 && parameters.count("chorusDepth") != 0 && parameters.count("chorusRate") != 0)
+        {
+            parameters["flutterDepth"] = parameters["chorusDepth"];
+            parameters["flutterRate"] = oldFlutterRate(parameters["chorusRate"]);
+        }
+        for (const char* id : { "delaySync", "modShape", "modChance", "flutterDepth", "flutterRate", "rollRate", "strumTime", "inputMode", "inputLevel", "morphTo", "morph", "prepObject", "prepAmount", "prepPos" })
             if (auto* param = state.getParameter(id))
                 parameters.try_emplace(id, param->convertFrom0to1(param->getDefaultValue()));
 
@@ -250,6 +247,18 @@ namespace ModelKeys
             }
         }
         setBodyRecording(preset.bodyRecording, preset.bodyRecordingName);
+        state.state.setProperty(presetNameProperty, juce::String(preset.name), nullptr);
+    }
+
+    void PresetManager::projectLoaded()
+    {
+        const auto name = state.state.getProperty(presetNameProperty).toString().toStdString();
+        for (size_t i = 0; i < presets.size(); ++i)
+            if (presets[i].name == name)
+            {
+                currentPresetIndex = static_cast<int>(i);
+                juce::MessageManager::callAsync([alive = std::weak_ptr<int>(life), this] { if (!alive.expired()) listeners.call(&Listener::presetListUpdated); });
+            }
     }
 
     void PresetManager::setBodyRecording(const juce::String& data, const juce::String& name)
@@ -265,6 +274,47 @@ namespace ModelKeys
         }
         state.state.setProperty(bodyRecordingNameProperty, name, &undo);
         state.state.setProperty(bodyRecordingProperty, data, &undo);
+    }
+
+    bool PresetManager::isOwn(int index) const
+    {
+        return index >= 0 && index < static_cast<int>(presets.size()) && std::find(own.begin(), own.end(), presets[static_cast<size_t>(index)].name) != own.end();
+    }
+
+    juce::StringArray PresetManager::getOwnCategories() const
+    {
+        juce::StringArray names { "User" };
+        for (int i = 0; i < static_cast<int>(presets.size()); ++i)
+            if (isOwn(i))
+                names.addIfNotAlreadyThere(presets[static_cast<size_t>(i)].category);
+        for (const auto& c : categories)
+            if (c != "All" && !juce::String(c).startsWith("V1 "))
+                names.addIfNotAlreadyThere(c);
+        return names;
+    }
+
+    bool PresetManager::renamePreset(int index, const std::string& newName)
+    {
+        if (!isOwn(index) || newName.empty()) return false;
+        const auto oldName = presets[static_cast<size_t>(index)].name;
+        if (newName == oldName || std::any_of(presets.begin(), presets.end(), [&](const Preset& p) { return p.name == newName; })) return false;
+        const auto folder = getUserPresetDirectory();
+        const auto target = folder.getChildFile(juce::File::createLegalFileName(newName) + ".xml");
+        if (target.existsAsFile()) return false;
+        for (const auto& file : folder.findChildFiles(juce::File::findFiles, false, "*.xml"))
+            if (const auto xml = juce::parseXML(file); xml != nullptr && xml->getStringAttribute("name", file.getFileNameWithoutExtension()).toStdString() == oldName)
+            {
+                xml->setAttribute("name", newName);
+                if (!xml->writeTo(target) || !file.deleteFile()) return false;
+                const auto current = getCurrentPreset() != nullptr ? getCurrentPreset()->name : std::string();
+                refreshPresetList();
+                const auto wanted = current == oldName ? newName : current;
+                for (size_t i = 0; i < presets.size(); ++i)
+                    if (presets[i].name == wanted) currentPresetIndex = static_cast<int>(i);
+                listeners.call(&Listener::presetListUpdated);
+                return true;
+            }
+        return false;
     }
 
     bool PresetManager::saveUserPreset(const std::string& name, const std::string& category)
@@ -336,6 +386,7 @@ namespace ModelKeys
         if (name.empty()) return false;
 
         bool foundOrDeleted = false;
+        const auto current = getCurrentPreset() != nullptr ? getCurrentPreset()->name : std::string();
 
         // 1. Delete user XML file if it exists
         auto userDir = getUserPresetDirectory();
@@ -358,7 +409,7 @@ namespace ModelKeys
             }
         }
 
-        if (isFactory)
+        if (isFactory && !foundOrDeleted)
         {
             auto delFile = getDeletedPresetsFile();
             auto lines = delFile.existsAsFile() ? juce::StringArray::fromLines(delFile.loadFileAsString()) : juce::StringArray();
@@ -377,10 +428,13 @@ namespace ModelKeys
 
         if (foundOrDeleted)
         {
-            int targetIndex = std::max(0, currentPresetIndex - 1);
             refreshPresetList();
-            if (!presets.empty())
-                selectPreset(std::clamp(targetIndex, 0, static_cast<int>(presets.size()) - 1));
+            const auto same = std::find_if(presets.begin(), presets.end(), [&](const Preset& p) { return p.name == current; });
+            if (same != presets.end())
+                currentPresetIndex = static_cast<int>(same - presets.begin());
+            if (!presets.empty() && (current == name || same == presets.end()))
+                selectPreset(currentPresetIndex);
+            listeners.call(&Listener::presetListUpdated);
             return true;
         }
 

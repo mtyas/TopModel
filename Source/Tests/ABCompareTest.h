@@ -98,10 +98,10 @@ int testABCompare(const juce::String& ignoredName = {})
         const auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(param);
         if (ranged == nullptr || dynamic_cast<const juce::AudioParameterFloat*>(ranged) == nullptr) continue;
         const auto id = ranged->getParameterID();
-        for (const bool echo : { false, true })
+        for (const auto effect : { ModelKeys::ControlInfo::Effect::Other, ModelKeys::ControlInfo::Effect::Delay, ModelKeys::ControlInfo::Effect::WowFlutter })
             for (const float at : { 0.0f, 0.37f, 1.0f })
             {
-                const auto unit = ModelKeys::ControlInfo::unitOf(id, echo);
+                const auto unit = ModelKeys::ControlInfo::unitOf(id, effect);
                 const auto text = ModelKeys::ControlInfo::text(ranged->convertFrom0to1(at), unit);
                 const auto again = ModelKeys::ControlInfo::text(ModelKeys::ControlInfo::value(text, unit), unit);
                 check(text == again, ("typing " + text + " into " + id + " gave " + again).toRawUTF8());

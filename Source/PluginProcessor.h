@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <array>
 #include "DSP/VoiceManager.h"
 #include "Presets/PresetManager.h"
 #include "Midi/MidiLearnManager.h"
@@ -26,7 +27,8 @@
     X(preampLevel) X(chorusTremoloMode) X(chorusRate) X(chorusDepth) X(chorusMix) X(reverbType) \
     X(reverbSize) X(reverbDamp) X(reverbMix) X(polyphony) X(masterGain) \
     X(rollRate) X(strumTime) X(inputMode) X(inputLevel) X(mpe) X(mpeBend) X(bendRange) X(aftertouch) \
-    X(morphTo) X(morph) X(prepObject) X(prepAmount) X(prepPos)
+    X(morphTo) X(morph) X(prepObject) X(prepAmount) X(prepPos) \
+    X(delaySync) X(modShape) X(modChance) X(flutterDepth) X(flutterRate)
 
 namespace ModelKeys
 {
@@ -81,6 +83,18 @@ namespace ModelKeys
         static const juce::Identifier bodyRecordingId, bodyRecordingNameId;
         void setBodyRecording(const juce::String& data, const juce::String& name);
         juce::String getBodyRecordingName() const { return apvts.state.getProperty(bodyRecordingNameId).toString(); }
+
+        // What is in the lists, by the parameter's value. (GrownChoice: the preamps are shown in another order)
+        static juce::StringArray getPreampNames(), getShapeNames(), getSyncNames();
+        struct SyncTime { const char* name; double beats; };
+        static constexpr std::array<SyncTime, 15> syncTimes { {
+            { "Not synced", 0.0 }, { "1/32", 0.125 }, { "1/16 triplet", 1.0 / 6.0 }, { "1/16", 0.25 }, { "1/16 dotted", 0.375 }, { "1/8 triplet", 1.0 / 3.0 },
+            { "1/8", 0.5 }, { "1/8 dotted", 0.75 }, { "1/4 triplet", 2.0 / 3.0 }, { "1/4", 1.0 }, { "1/4 dotted", 1.5 }, { "1/2 triplet", 4.0 / 3.0 },
+            { "1/2", 2.0 }, { "1/2 dotted", 3.0 }, { "1/1", 4.0 } } };
+        /** Seconds, or 0 when the delay is not synced. */
+        static float syncedDelay(int choice, double bpm);
+        double getTempo() const noexcept { return tempo.load(std::memory_order_relaxed); }
+
         void projectChanged() { updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true)); }
 
         float getMeterLevelL() const noexcept { return meterL.load(); }
@@ -124,6 +138,7 @@ namespace ModelKeys
         MpeInput mpe;
         NoteTuning tuning;
         std::vector<float> inputMono;
+        std::atomic<double> tempo { 120.0 }; // of the song; the last known one while the DAW doesn't say
 
         std::atomic<float> meterL { 0.0f };
         std::atomic<float> meterR { 0.0f };

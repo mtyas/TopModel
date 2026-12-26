@@ -116,7 +116,7 @@ int main(int argc, char** argv)
                                      && presets[i].parameters.at("exciterType") == 2.0f);
         const bool decaysProperly = isBowedSustain
             ? (peakAudio <= 1.0f && mags.back() <= peakAudio * 1.05f)
-            : (mags.size() >= 3 && mags.back() <= mags[1] * 1.2f);
+            : (mags.size() >= 3 && (mags.back() <= mags[1] * 1.2f || (presets[i].parameters.count("rollRate") != 0 && presets[i].parameters.at("rollRate") > 0.0f))); // a roll goes on
         if (clean && peakAudio > 0.001f && peakAudio <= 1.0f && decaysProperly)
         {
             std::cout << "  ✓ Preset [" << std::setw(28) << presets[i].name << "] - Peak: "
@@ -129,6 +129,8 @@ int main(int argc, char** argv)
             std::cerr << "  ✗ Preset [" << presets[i].name << "] FAILED (Peak: " << peakAudio << ")" << std::endl;
         }
     }
+
+    pm.selectPresetByName("Subterranean Quake"); // what the tests below start from
 
     // TEST 2: Polyphony & Dense Chords Headroom Test
     std::cout << "\n[TEST 2] Testing Polyphony Voice Allocation & Chord Headroom..." << std::endl;
@@ -271,7 +273,9 @@ int main(int argc, char** argv)
     totalTests++;
     processor.getVoiceManager().reset();
     apvts.getParameter("exciterType")->setValueNotifyingHost(0.0f); // Strike
-    apvts.getParameter("resonatorType")->setValueNotifyingHost(3.0f / 4.0f); // Membrane
+    apvts.getParameter("resonatorType")->setValueNotifyingHost(apvts.getParameter("resonatorType")->convertTo0to1(3.0f)); // Membrane
+    apvts.getParameter("bodyType")->setValueNotifyingHost(0.0f); // nothing but the membrane
+    apvts.getParameter("hardness")->setValueNotifyingHost(0.2f);
     apvts.getParameter("pitchDropAmount")->setValueNotifyingHost(12.0f / 24.0f); // 12 st
     apvts.getParameter("pitchDropDecay")->setValueNotifyingHost(0.4f); // ~80ms decay
     apvts.getParameter("decayTime")->setValueNotifyingHost(0.6f);
@@ -281,7 +285,7 @@ int main(int argc, char** argv)
 
     bool membraneClean = true;
     std::vector<float> recordedAudio;
-    for (int b = 0; b < 20; ++b)
+    for (int b = 0; b < 40; ++b)
     {
         processor.processBlock(buffer, midi);
         midi.clear();
@@ -294,33 +298,23 @@ int main(int argc, char** argv)
         recordedAudio.insert(recordedAudio.end(), r, r + buffer.getNumSamples());
     }
 
-    // Find positive zero crossings during pitch drop (samples 150 to 900)
-    std::vector<int> earlyCrossings;
-    for (size_t k = 150; k < 900 && k < recordedAudio.size(); ++k)
+    // The strongest note early and late, as periods in samples
+    const auto periodBetween = [&recordedAudio](double from, double to)
     {
-        if (recordedAudio[k - 1] < 0.0f && recordedAudio[k] >= 0.0f)
-            earlyCrossings.push_back(static_cast<int>(k));
-    }
-
-    // Find positive zero crossings late in decay (samples 2500 to 4500)
-    std::vector<int> lateCrossings;
-    for (size_t k = 2500; k < 4500 && k < recordedAudio.size(); ++k)
-    {
-        if (recordedAudio[k - 1] < 0.0f && recordedAudio[k] >= 0.0f)
-            lateCrossings.push_back(static_cast<int>(k));
-    }
-
-    float avgEarlyPeriod = 0.0f;
-    if (earlyCrossings.size() >= 2)
-        avgEarlyPeriod = static_cast<float>(earlyCrossings.back() - earlyCrossings.front()) / static_cast<float>(earlyCrossings.size() - 1);
-
-    float avgLatePeriod = 0.0f;
-    if (lateCrossings.size() >= 2)
-        avgLatePeriod = static_cast<float>(lateCrossings.back() - lateCrossings.front()) / static_cast<float>(lateCrossings.size() - 1);
+        double best = 0.0, period = 0.0;
+        for (double hz = 180.0; hz < 640.0; hz *= 1.01)
+            if (const double level = PlayingTests::tone(recordedAudio, hz, from, to); level > best)
+            {
+                best = level;
+                period = PlayingTests::rate / hz;
+            }
+        return static_cast<float>(period);
+    };
+    const float avgEarlyPeriod = periodBetween(0.002, 0.03), avgLatePeriod = periodBetween(0.12, 0.22);
 
     std::cout << "    [INFO] Early Period: " << avgEarlyPeriod << " samples, Late Period: " << avgLatePeriod << " samples" << std::endl;
 
-    if (membraneClean && avgEarlyPeriod > 0.0f && avgLatePeriod > avgEarlyPeriod)
+    if (membraneClean && avgEarlyPeriod > 0.0f && avgLatePeriod > avgEarlyPeriod * 1.05f)
     {
         std::cout << "  ✓ Membrane pitch drop verified: early period (" << avgEarlyPeriod
                   << " samples) is shorter than resting fundamental (" << avgLatePeriod << " samples)." << std::endl;

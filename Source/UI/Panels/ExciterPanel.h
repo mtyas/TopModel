@@ -155,18 +155,10 @@ namespace ModelKeys
             typeBox.setBounds(area.removeFromTop(24).reduced(4, 0));
             area.removeFromTop(6);
 
-            graph.setBounds(takeGraphArea(area));
-
-            // Dynamically layout active rotary knobs evenly
-            const int numActive = static_cast<int>(activeSliders.size());
-            if (numActive > 0)
-            {
-                const int knobWidth = area.getWidth() / numActive;
-                for (auto* s : activeSliders)
-                {
-                    s->setBounds(area.removeFromLeft(knobWidth).reduced(2));
-                }
-            }
+            const int perRow = area.getWidth() < 420 ? 3 : 5;
+            const int rows = (static_cast<int>(activeSliders.size()) + perRow - 1) / perRow;
+            graph.setBounds(takeGraphArea(area, rows));
+            layOutKnobs(area, { activeSliders.begin(), activeSliders.end() }, perRow);
         }
 
     private:

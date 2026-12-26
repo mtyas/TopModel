@@ -2,22 +2,22 @@
 
 **Physical Modeling Synthesizer** | Created by **mtyas**
 
-[![Presets](https://img.shields.io/badge/Presets-208_Handcrafted_Factory-purple.svg?style=for-the-badge)](docs/MANUAL.md#11-preset-library-directory)
+[![Presets](https://img.shields.io/badge/Presets-265_in_a_browser-purple.svg?style=for-the-badge)](docs/MANUAL.md#11-preset-library-directory)
 [![Latest Release](https://img.shields.io/github/v/release/mtyas/TopModel?color=brightgreen&label=Download%20Release&style=for-the-badge)](https://github.com/mtyas/TopModel/releases/latest)
 [![Formats](https://img.shields.io/badge/Formats-VST3_%7C_CLAP_%7C_Standalone-green.svg?style=for-the-badge)](https://github.com/free-audio/clap)
 [![License](https://img.shields.io/badge/License-GPL_3.0-lightgrey.svg?style=for-the-badge)](LICENSE)
 
 ---
 
-> ### 🎵 Immediate Musical Playability: 208 Handcrafted Factory Presets
+> ### 🎵 Ready to play: 57 new presets, and the 208 of version 1
 > **You do not need a degree in acoustic physics to create expressive, organic instruments.**
-> TopModel ships with **208 production-ready, handcrafted factory presets** spanning 6 inspiring categories:
-> - 🎹 **Keys (41)**: Living electro-acoustic pianos, Rhodes-style cantilever tines, and vintage Wurlitzer reeds with mechanical knock.
-> - 🎸 **Plucks & Strings (33)**: Harps, kotos, nylon/steel guitars, and acoustic soundboard blooms with plectrum angle control.
-> - 🎻 **Leads (32)**: Singing bowed plates, soaring tube leads and crystalline tine soloists.
-> - 🥁 **Percussion & Mallets (37)**: Tuned marimba bars, vibraphones, steelpans, and dynamic acoustic drum skins.
-> - 🔊 **Bass (32)**: Deep upright basses, thumb plucks, and aggressive resonant acoustic subs.
-> - 🌌 **Pads & Textures (33)**: Sympathetic soundboard washes, ethereal crystalline plates, and harmonic drones.
+> Browse them by category, search in names and descriptions, mark favourites, or let **Random** choose:
+> - 🎹 **Keys**: Tine and reed pianos, a felt upright, pianos with bolts and screws between the strings.
+> - 🎸 **Plucks**: Steel and nylon guitars, surf guitar dripping with springs, harp, kalimba, sitar.
+> - 🎻 **Bowed**: Cello, fiddle, a string machine, bowed vibraphone and glass.
+> - 🥁 **Mallets & Drums**: Marimbas, vibraphone, steel pan, gamelan, toms, timpani, brushes, scrap metal.
+> - 🔊 **Bass**: Upright, slap, transformer and germanium basses.
+> - 🌌 **Pads & Textures**: Slow bronze, old tape, a frozen phaser, clockwork and rain on tin.
 > 
 > *Load a patch, touch your keyboard, and play. The physics happen automatically under your fingers.*
 
@@ -104,7 +104,7 @@ TopModel is part of the **MTYAS Audio Suite** and thrives when connected to gene
 
 ## 📸 Interface & Panel Architecture
 
-Every section draws what it does to the sound, and **every one of those pictures can be edited by dragging it**: the force on the string, the partials, the decay, the body, the pickup, the preamp, the modulation and the reverb tail. At the top, drag the hammer, the pickup or the object on the string to where you want it. Click a value to type it, hold Shift for fine steps, double-click for the default. The window can be resized and everything grows with it.
+Every section draws what it does to the sound, and **every one of those pictures can be edited by dragging it**: the force on the string, the partials, the decay, the body, the pickup, the preamp, the modulation and the reverb tail. On the picture of the string, drag the hammer, the pickup or the object on the string to where you want it. Click a value to type it, hold Shift for fine steps, double-click for the default. The window can be resized and everything grows with it.
 
 | Exciter & Resonator Modeling | Acoustic Body & Transducer Pickups |
 | :---: | :---: |
@@ -114,7 +114,7 @@ Every section draws what it does to the sound, and **every one of those pictures
 | Real-Time Physical Modal Visualizer | Studio Multi-FX Suite |
 | :---: | :---: |
 | ![Visualizer](docs/images/visualizer.png) | ![Multi-FX](docs/images/panel_fx.png) |
-| *Continuous modal phasor envelope tracking ($r_m = \sqrt{x_m^2 + y_m^2}$) displaying live standing wave oscillations.* | *Analog Tube ADAA preamp, 7 modulation modes (Chorus, BBD Ensemble, Flanger), and 4 algorithmic reverbs.* |
+| *Continuous modal phasor envelope tracking ($r_m = \sqrt{x_m^2 + y_m^2}$) displaying live standing wave oscillations.* | *7 preamps (transformer, console, tube, germanium, diodes, tape, clean), 7 modulation effects with 6 shapes and randomness, a tape delay in tempo, and 4 reverbs with a spring tank that chirps.* |
 
 ---
 

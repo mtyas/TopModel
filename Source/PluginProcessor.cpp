@@ -3,6 +3,58 @@
 
 namespace ModelKeys
 {
+    namespace
+    {
+        /** A list of choices that has grown since it was first released. The DAW records automation as a place between 0 and 1,
+            so the first choices keep the places they always had and the new ones go in between. `order`: which choice is at each place */
+        class GrownChoice : public juce::AudioParameterChoice
+        {
+        public:
+            GrownChoice(const juce::ParameterID& id, const juce::String& name, const juce::StringArray& names, int first, std::vector<int> order)
+                : juce::AudioParameterChoice(id, name, names, first), range(makeRange(std::move(order))), start(range.convertTo0to1(static_cast<float>(first))) {}
+
+            const juce::NormalisableRange<float>& getNormalisableRange() const override { return range; }
+
+        private:
+            float getDefaultValue() const override { return start; }
+
+            static juce::NormalisableRange<float> makeRange(std::vector<int> order)
+            {
+                const float last = static_cast<float>(order.size()) - 1.0f;
+                std::vector<float> places(order.size());
+                for (size_t i = 0; i < order.size(); ++i)
+                    places[static_cast<size_t>(order[i])] = static_cast<float>(i) / last;
+                juce::NormalisableRange<float> r(0.0f, last,
+                    [order](float, float end, float v) { return static_cast<float>(order[static_cast<size_t>(juce::roundToInt(juce::jlimit(0.0f, 1.0f, v) * end))]); },
+                    [places](float, float end, float v) { return places[static_cast<size_t>(juce::roundToInt(juce::jlimit(0.0f, end, v)))]; },
+                    [](float from, float to, float v) { return static_cast<float>(juce::roundToInt(juce::jlimit(from, to, v))); });
+                r.interval = 1.0f;
+                return r;
+            }
+
+            const juce::NormalisableRange<float> range;
+            const float start;
+        };
+    }
+
+    juce::StringArray PluginProcessor::getPreampNames() { return { "Clean", "Warm Tube", "Analog Tape", "Transformer", "Diodes", "Germanium", "Console" }; }
+    juce::StringArray PluginProcessor::getShapeNames() { return { "Sine", "Triangle", "Ramp", "Pulse", "Wander (random)", "Steps (random)" }; }
+    juce::StringArray PluginProcessor::getSyncNames()
+    {
+        juce::StringArray names;
+        for (const auto& s : syncTimes) names.add(s.name);
+        return names;
+    }
+
+    float PluginProcessor::syncedDelay(int choice, double bpm)
+    {
+        if (choice <= 0 || choice >= static_cast<int>(syncTimes.size()))
+            return 0.0f;
+        double seconds = syncTimes[static_cast<size_t>(choice)].beats * 60.0 / juce::jlimit(20.0, 400.0, bpm);
+        while (seconds > ChorusTremolo::longestDelay) seconds *= 0.5; // still in time
+        return static_cast<float>(seconds);
+    }
+
     juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLayout()
     {
         std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
@@ -120,9 +172,8 @@ namespace ModelKeys
             juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.6f));
 
         // Preamp FX
-        params.push_back(std::make_unique<juce::AudioParameterChoice>(
-            juce::ParameterID { "preampMode", 1 }, "Preamp Mode",
-            juce::StringArray { "Clean", "Warm Tube", "Analog Tape" }, 1));
+        params.push_back(std::make_unique<GrownChoice>(
+            juce::ParameterID { "preampMode", 1 }, "Preamp Mode", getPreampNames(), 1, std::vector<int> { 0, 3, 6, 1, 5, 4, 2 }));
 
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID { "preampDrive", 1 }, "Preamp Drive",
@@ -217,6 +268,16 @@ namespace ModelKeys
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID { "prepPos", 2 }, "Object Position",
             juce::NormalisableRange<float>(0.02f, 0.5f, 0.01f), 0.14f));
+
+        // More to the modulation effects
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { "delaySync", 3 }, "Delay Sync", getSyncNames(), 0));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { "modShape", 3 }, "Mod Shape", getShapeNames(), 0));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "modChance", 3 }, "Mod Randomness", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "flutterDepth", 3 }, "Flutter", juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.3f));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID { "flutterRate", 3 }, "Flutter Rate", juce::NormalisableRange<float>(1.0f, 60.0f, 0.1f, 0.5f), 10.3f));
 
         return { params.begin(), params.end() };
     }
@@ -402,6 +463,17 @@ namespace ModelKeys
         const float modDepth = *raw.chorusDepth;
         const float modMix = *raw.chorusMix;
 
+        if (const auto* head = getPlayHead())
+            if (const auto position = head->getPosition())
+                if (const auto bpm = position->getBpm(); bpm && *bpm > 0.0)
+                    tempo.store(*bpm, std::memory_order_relaxed);
+        ChorusTremolo::Motion motion;
+        motion.shape = static_cast<ModulationShape>(static_cast<int>(*raw.modShape));
+        motion.chance = *raw.modChance;
+        motion.flutterDepth = *raw.flutterDepth;
+        motion.flutterRate = *raw.flutterRate;
+        motion.delaySeconds = syncedDelay(static_cast<int>(*raw.delaySync), tempo.load(std::memory_order_relaxed));
+
         const auto revType = static_cast<PlateReverb::Type>(static_cast<int>(*raw.reverbType));
         const float revSize = *raw.reverbSize;
         const float revDamp = *raw.reverbDamp;
@@ -427,7 +499,7 @@ namespace ModelKeys
         voiceManager.configurePlaying(*raw.rollRate >= 0.05f ? raw.rollRate->load() : 0.0f, *raw.strumTime * 0.001f);
         voiceManager.configureBody(bodyType, bodySize, bodyResonance, bodyMix);
         voiceManager.configurePreamp(preMode, preampDrive, preampTone, preampLevel);
-        voiceManager.configureChorusTremolo(modMode, modRate, modDepth, modMix);
+        voiceManager.configureChorusTremolo(modMode, modRate, modDepth, modMix, motion);
         voiceManager.configureReverb(revType, revSize, revDamp, revMix);
 
         // 4. Handle incoming MIDI events, rendering up to each one so timing is sample-accurate
@@ -561,6 +633,14 @@ namespace ModelKeys
             xmlState->deleteAllChildElementsWithTagName("Tuning");
             xmlState->deleteAllChildElementsWithTagName(MidiLearnManager::xmlTag);
             auto restored = juce::ValueTree::fromXml(*xmlState);
+            // Wow and flutter used to share their controls
+            const auto saved = [&restored](const char* id) { return restored.getChildWithProperty("id", id); };
+            if (!saved("flutterDepth").isValid())
+            {
+                const float depth = saved("chorusDepth").getProperty("value", 0.3f), rate = saved("chorusRate").getProperty("value", 1.2f);
+                restored.appendChild(juce::ValueTree("PARAM", { { "id", "flutterDepth" }, { "value", depth } }), nullptr);
+                restored.appendChild(juce::ValueTree("PARAM", { { "id", "flutterRate" }, { "value", PresetManager::oldFlutterRate(rate) } }), nullptr);
+            }
             // Controls newer than the project start at their defaults, not where they happen to be now
             for (auto* p : getParameters())
                 if (auto* param = dynamic_cast<juce::RangedAudioParameter*>(p))
@@ -568,6 +648,7 @@ namespace ModelKeys
                         restored.appendChild(juce::ValueTree("PARAM", { { "id", param->paramID }, { "value", param->convertFrom0to1(param->getDefaultValue()) } }), nullptr);
             apvts.replaceState(restored);
             abCompare.projectLoaded();
+            presetManager.projectLoaded();
         }
     }
 }

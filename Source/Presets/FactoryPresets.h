@@ -12,7 +12,11 @@ namespace ModelKeys
         std::string category;
         std::map<std::string, float> parameters;
         std::string bodyRecording {}, bodyRecordingName {}; // user presets only
+        std::string about {}; // a line for the browser
     };
+
+    /** Since version 1.2; in NewPresets.cpp. */
+    void addNewPresets(std::vector<Preset>& list);
 
     class FactoryPresets
     {

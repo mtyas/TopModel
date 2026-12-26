@@ -31,6 +31,7 @@ set(MODELKEYS_SOURCES
     Source/PluginEditor.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/FactoryPresets.cpp
+    Source/Presets/NewPresets.cpp
     Source/UI/CustomLookAndFeel.cpp
     Source/UI/VisualizerComponent.cpp
 )
@@ -80,6 +81,7 @@ add_executable(ModelKeys_Tests
     Source/PluginEditor.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/FactoryPresets.cpp
+    Source/Presets/NewPresets.cpp
     Source/UI/CustomLookAndFeel.cpp
     Source/UI/VisualizerComponent.cpp
 )

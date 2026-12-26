@@ -33,11 +33,20 @@ namespace ModelKeys
 
         void setAccent(juce::Colour c) { setColour(juce::Slider::rotarySliderFillColourId, c); }
 
-        /** For Tape Delay the rate knob sets a time. */
-        void setEcho(bool isEcho) { if (echo != isEcho) { echo = isEcho; repaint(); } }
+        void setEffect(ControlInfo::Effect e) { if (effect != e) { effect = e; repaint(); } }
 
-        juce::String getTextFromValue(double v) override { return ControlInfo::text(v, ControlInfo::unitOf(parameterId, echo)); }
-        double getValueFromText(const juce::String& t) override { return ControlInfo::value(t, ControlInfo::unitOf(parameterId, echo)); }
+        /** While something else decides the value: shows `text` instead, and doesn't turn. Empty: back to normal. */
+        void setDecidedElsewhere(const juce::String& text)
+        {
+            if (text == decided) return;
+            decided = text;
+            setEnabled(decided.isEmpty());
+            setAlpha(decided.isEmpty() ? 1.0f : 0.55f);
+            repaint();
+        }
+
+        juce::String getTextFromValue(double v) override { return ControlInfo::text(v, ControlInfo::unitOf(parameterId, effect)); }
+        double getValueFromText(const juce::String& t) override { return ControlInfo::value(t, ControlInfo::unitOf(parameterId, effect)); }
 
         void paint(juce::Graphics& g) override
         {
@@ -59,7 +68,7 @@ namespace ModelKeys
             }
             g.setFont(juce::FontOptions(12.0f));
             g.setColour(CustomLookAndFeel::textBright);
-            g.drawFittedText(getTextFromValue(getValue()), valueBox, juce::Justification::centred, 1, 0.8f);
+            g.drawFittedText(decided.isEmpty() ? getTextFromValue(getValue()) : decided, valueBox, juce::Justification::centred, 1, 0.8f);
 
             // Draw MIDI CC badge if mapped
             const int cc = midiManager.getCCForParameter(parameterId.toStdString());
@@ -215,6 +224,8 @@ namespace ModelKeys
         juce::String label;
         MidiLearnManager& midiManager;
         std::unique_ptr<juce::TextEditor> editor;
-        bool echo = false, typing = false;
+        bool typing = false;
+        ControlInfo::Effect effect = ControlInfo::Effect::Other;
+        juce::String decided;
     };
 }

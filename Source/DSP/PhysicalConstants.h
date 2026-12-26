@@ -54,7 +54,11 @@ namespace ModelKeys
     {
         Clean = 0, // 100% transparent linear gain, zero saturation or aliasing
         Tube = 1,  // Anti-aliased ADAA triode saturation with warm even/odd harmonics
-        Tape = 2   // Analog tape saturation with soft saturation and gentle high roll-off
+        Tape = 2,  // Analog tape saturation with soft saturation and gentle high roll-off
+        Transformer = 3, // Iron core: the bass saturates first, with a small ring at the top
+        Diodes = 4,      // Two diodes back to back: hard and buzzy
+        Germanium = 5,   // One transistor off its middle: lopsided, fades into gated fuzz
+        Console = 6      // A solid-state channel: clean for long, then a firm edge and a little bite
     };
 
     enum class ModulationType
@@ -66,6 +70,17 @@ namespace ModelKeys
         Phaser = 4,     // 6-pole allpass ladder with resonant sweep
         WowFlutter = 5, // Vintage tape motor capstan & belt drift
         Delay = 6       // Stereo ping-pong tape delay with damping
+    };
+
+    /** The movement behind the modulation effects. */
+    enum class ModulationShape
+    {
+        Sine = 0,
+        Triangle = 1,
+        Ramp = 2,       // up slowly, down at once
+        Pulse = 3,      // two positions, with soft edges
+        Wander = 4,     // glides from one random place to the next
+        Steps = 5       // jumps from one random place to the next
     };
 
     enum class ReverbType

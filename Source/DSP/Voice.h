@@ -199,6 +199,7 @@ namespace ModelKeys
 
             // Setup resonator (starts at initial bent frequency ratio, ready for dynamic real-time bend)
             resonator.setExtras(settings.extras);
+            resonator.setSeed(seed);
             resonator.configure(baseFreq, resType, decayTime, brightness, inharmonicity,
                                 effContactPos, pickupPos, velocity,
                                 pitchDropAmount, pitchDropDecay,
@@ -306,7 +307,7 @@ namespace ModelKeys
             contactVelocityFeedback = resOut.contactVelocity;
 
             // 3. Transduce resonator pickup displacement through pickup model
-            const float pickupSignal = pickup.processSample(resOut.pickupSignal);
+            const float pickupSignal = pickup.processSample(resOut.pickupSignal + (settings.silentStrike ? 0.0f : KNOCK * exciter.processKnock()));
 
             // 4. Check for voice termination (smooth de-clicking fadeout to silence)
             if (releasing)
@@ -363,6 +364,7 @@ namespace ModelKeys
         const ResonatorModel& getResonator() const noexcept { return resonator; }
 
     private:
+        static constexpr float KNOCK = 0.30f;
         double fs = 44100.0;
         bool active = false;
         bool releasing = false;

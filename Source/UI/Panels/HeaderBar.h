@@ -7,6 +7,7 @@
 #include "../Controls/CustomRotarySlider.h"
 #include "../../PluginProcessor.h"
 #include "PlayPanel.h"
+#include <utility>
 
 namespace ModelKeys
 {
@@ -25,45 +26,37 @@ namespace ModelKeys
                 processor.getAPVTS(), "masterGain", masterSlider);
 
             // Preset Controls
-            addAndMakeVisible(categoryBox);
-            categoryBox.onChange = [this]() { onCategoryChanged(); };
-
             addAndMakeVisible(presetBox);
-            presetBox.onChange = [this]() { onPresetChanged(); };
-            // The box holds one category; its search goes through all of them
-            presetBox.allEntries = [this]()
+            presetBox.setTooltip("The presets, by category, with search and favourites");
+            presetBox.setTextWhenNothingSelected("Presets");
+            presetBox.onChange = [this]()
             {
-                juce::Array<PresetBox::Entry> entries;
-                const auto& all = processor.getPresetManager().getAllPresets();
-                for (int i = 0; i < static_cast<int>(all.size()); ++i)
-                    entries.add({ all[i].name, all[i].category, i + 1 });
-                return entries;
+                if (const int index = presetBox.getSelectedId() - 1; index >= 0)
+                    processor.getPresetManager().selectPreset(index);
             };
-            presetBox.choose = [this](int id) { processor.getPresetManager().selectPreset(id - 1); };
+            presetBox.isOwn = [this](int id) { return processor.getPresetManager().isOwn(id - 1); };
+            presetBox.remove = [this](int id) { processor.getPresetManager().deletePreset(id - 1); };
+            presetBox.rename = [this](int id, const juce::String& name) { processor.getPresetManager().renamePreset(id - 1, name.toStdString()); };
+            presetBox.describe = [this](int id)
+            {
+                const auto& all = processor.getPresetManager().getAllPresets();
+                return id >= 1 && id <= static_cast<int>(all.size()) ? juce::String::fromUTF8(all[static_cast<size_t>(id - 1)].about.c_str()) : juce::String();
+            };
 
             addAndMakeVisible(prevBtn);
             prevBtn.setButtonText("<");
-            prevBtn.onClick = [this]()
-            {
-                processor.getPresetManager().prevPreset(categoryBox.getText().toStdString());
-            };
+            prevBtn.setTooltip("Previous preset, among those the browser shows");
+            prevBtn.onClick = [this]() { presetBox.step(-1); };
 
             addAndMakeVisible(nextBtn);
             nextBtn.setButtonText(">");
-            nextBtn.onClick = [this]()
-            {
-                processor.getPresetManager().nextPreset(categoryBox.getText().toStdString());
-            };
+            nextBtn.setTooltip("Next preset, among those the browser shows");
+            nextBtn.onClick = [this]() { presetBox.step(1); };
 
             addAndMakeVisible(saveBtn);
             saveBtn.setButtonText("SAVE");
             saveBtn.setTooltip("Save this sound as a preset of your own");
             saveBtn.onClick = [this]() { promptSavePreset(); };
-
-            addAndMakeVisible(eraseBtn);
-            eraseBtn.setButtonText("DELETE");
-            eraseBtn.setTooltip("Delete this preset");
-            eraseBtn.onClick = [this]() { promptDeletePreset(); };
 
             // Undo / Redo
             addAndMakeVisible(abBtn);
@@ -127,8 +120,8 @@ namespace ModelKeys
 
         void presetChanged(const Preset& newPreset, int presetIndex) override
         {
-            juce::ignoreUnused(newPreset, presetIndex);
-            updatePresetSelection();
+            juce::ignoreUnused(newPreset);
+            presetBox.setSelectedId(presetIndex + 1, juce::dontSendNotification);
         }
 
         void presetListUpdated() override
@@ -227,178 +220,61 @@ namespace ModelKeys
 
             // Preset Bar in center - well spaced out and fully readable
             auto presetArea = area.reduced(4, 6);
-            // The two lists share what the buttons leave, so that nothing falls off in a narrow window
-            const int listSpace = std::max(120, presetArea.getWidth() - 188);
-            const int categoryW = std::min(125, listSpace * 2 / 5), presetW = std::min(230, listSpace - categoryW);
-            categoryBox.setBounds(presetArea.removeFromLeft(categoryW).withSizeKeepingCentre(categoryW - 5, 26));
-            presetArea.removeFromLeft(6);
-            prevBtn.setBounds(presetArea.removeFromLeft(26).withSizeKeepingCentre(22, 26));
+            const int listWidth = juce::jlimit(120, 320, presetArea.getWidth() - 116);
+            presetArea = presetArea.withSizeKeepingCentre(std::min(presetArea.getWidth(), listWidth + 116), 26);
+            prevBtn.setBounds(presetArea.removeFromLeft(24));
             presetArea.removeFromLeft(4);
-            presetBox.setBounds(presetArea.removeFromLeft(presetW).withSizeKeepingCentre(presetW - 6, 26));
+            presetBox.setBounds(presetArea.removeFromLeft(listWidth));
             presetArea.removeFromLeft(4);
-            nextBtn.setBounds(presetArea.removeFromLeft(26).withSizeKeepingCentre(22, 26));
+            nextBtn.setBounds(presetArea.removeFromLeft(24));
             presetArea.removeFromLeft(8);
-            saveBtn.setBounds(presetArea.removeFromLeft(52).withSizeKeepingCentre(48, 26));
-            presetArea.removeFromLeft(6);
-            eraseBtn.setBounds(presetArea.removeFromLeft(62).withSizeKeepingCentre(58, 26));
+            saveBtn.setBounds(presetArea.removeFromLeft(52));
         }
 
     private:
         void updatePresetBoxes()
         {
             auto& pm = processor.getPresetManager();
-            categoryBox.clear(juce::dontSendNotification);
-            const auto& categories = pm.getCategories();
-            for (int i = 0; i < static_cast<int>(categories.size()); ++i)
-                categoryBox.addItem(categories[i], i + 1);
-            categoryBox.setSelectedId(1, juce::dontSendNotification);
-
-            refreshPresetBoxForCurrentCategory();
-        }
-
-        void refreshPresetBoxForCurrentCategory()
-        {
-            auto& pm = processor.getPresetManager();
             presetBox.clear(juce::dontSendNotification);
-
-            const auto cat = categoryBox.getText().toStdString();
             const auto& all = pm.getAllPresets();
-            int matchedSelectId = 1;
-
-            for (int i = 0; i < static_cast<int>(all.size()); ++i)
+            for (const auto& category : pm.getCategories())
             {
-                if (cat == "All" || all[i].category == cat)
-                {
-                    presetBox.addItem(all[i].name, i + 1);
-                    if (i == pm.getCurrentPresetIndex())
-                        matchedSelectId = i + 1;
-                }
-            }
-
-            presetBox.setSelectedId(matchedSelectId, juce::dontSendNotification);
-        }
-
-        void updatePresetSelection()
-        {
-            auto& pm = processor.getPresetManager();
-            const auto* p = pm.getCurrentPreset();
-            if (p != nullptr)
-            {
-                // Update category box if needed
-                for (int i = 0; i < categoryBox.getNumItems(); ++i)
-                {
-                    if (categoryBox.getItemText(i) == juce::String(p->category))
+                bool first = true;
+                for (size_t i = 0; i < all.size(); ++i)
+                    if (all[i].category == category)
                     {
-                        categoryBox.setSelectedItemIndex(i, juce::dontSendNotification);
-                        break;
+                        if (std::exchange(first, false))
+                            presetBox.addSectionHeading(category);
+                        presetBox.addItem(all[i].name, static_cast<int>(i) + 1);
                     }
-                }
-                refreshPresetBoxForCurrentCategory();
             }
-        }
-
-        void onCategoryChanged()
-        {
-            refreshPresetBoxForCurrentCategory();
-            if (presetBox.getNumItems() > 0)
-            {
-                int presetIdx = presetBox.getSelectedId() - 1;
-                if (presetIdx >= 0)
-                    processor.getPresetManager().selectPreset(presetIdx);
-            }
-        }
-
-        void onPresetChanged()
-        {
-            int presetIdx = presetBox.getSelectedId() - 1;
-            if (presetIdx >= 0)
-                processor.getPresetManager().selectPreset(presetIdx);
+            presetBox.setSelectedId(pm.getCurrentPresetIndex() + 1, juce::dontSendNotification);
         }
 
         void promptSavePreset()
         {
-            auto* currentPreset = processor.getPresetManager().getCurrentPreset();
-            juce::String defaultName = currentPreset != nullptr ? juce::String(currentPreset->name) : "My Custom Patch";
-            juce::String defaultCat = currentPreset != nullptr ? juce::String(currentPreset->category) : "Keys";
-
-            auto* win = new juce::AlertWindow("Save Preset", "Save current sound as a preset:", juce::AlertWindow::QuestionIcon);
-            win->addTextEditor("name", defaultName, "Preset Name:");
-
-            juce::StringArray catList;
-            for (const auto& c : processor.getPresetManager().getCategories())
-            {
-                if (c != "All")
-                    catList.add(juce::String(c));
-            }
-            if (!catList.contains("User"))
-                catList.add("User");
-
-            win->addComboBox("category", catList, "Category:");
-            if (auto* cb = win->getComboBoxComponent("category"))
-            {
-                int selectIdx = catList.indexOf(defaultCat);
-                cb->setSelectedItemIndex(selectIdx >= 0 ? selectIdx : 0, juce::dontSendNotification);
-            }
-
-            win->addTextEditor("customCat", "", "Or New Category (optional):");
-
-            win->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
-            win->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-
-            win->enterModalState(true, juce::ModalCallbackFunction::create(
-                [this, win](int result)
-                {
-                    if (result == 1)
-                    {
-                        auto name = win->getTextEditorContents("name").trim().toStdString();
-                        auto chosenCat = win->getComboBoxComponent("category") != nullptr
-                            ? win->getComboBoxComponent("category")->getText().trim().toStdString()
-                            : std::string("User");
-                        auto customCat = win->getTextEditorContents("customCat").trim().toStdString();
-                        std::string finalCat = !customCat.empty() ? customCat : chosenCat;
-                        if (finalCat.empty() || finalCat == "All")
-                            finalCat = "User";
-
-                        if (!name.empty())
-                        {
-                            processor.getPresetManager().saveUserPreset(name, finalCat);
-                        }
-                    }
-                    delete win;
-                }));
-        }
-
-        void promptDeletePreset()
-        {
-            auto* currentPreset = processor.getPresetManager().getCurrentPreset();
-            if (currentPreset == nullptr) return;
-
-            auto presetName = currentPreset->name;
-            auto* win = new juce::AlertWindow("Delete Preset",
-                                              "Are you sure you want to erase '" + juce::String(presetName) + "'?",
-                                              juce::AlertWindow::WarningIcon);
-            win->addButton("Delete", 1, juce::KeyPress(juce::KeyPress::returnKey));
-            win->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-
-            win->enterModalState(true, juce::ModalCallbackFunction::create(
-                [this, win, presetName](int result)
-                {
-                    if (result == 1)
-                    {
-                        processor.getPresetManager().deletePresetByName(presetName);
-                    }
-                    delete win;
-                }));
+            auto& pm = processor.getPresetManager();
+            const auto* current = pm.getCurrentPreset();
+            const bool own = pm.isOwn(pm.getCurrentPresetIndex());
+            PresetBox::askToSave(*this, current != nullptr ? juce::String(current->name) : "My sound", pm.getOwnCategories(), own ? juce::String(current->category) : juce::String(),
+                                 [this](const juce::String& name, const juce::String&)
+                                 {
+                                     const auto& all = processor.getPresetManager().getAllPresets();
+                                     return std::any_of(all.begin(), all.end(), [&](const Preset& p) { return name == juce::String(p.name); });
+                                 },
+                                 [this](const juce::String& name, const juce::String& category)
+                                 {
+                                     if (!processor.getPresetManager().saveUserPreset(name.toStdString(), category.toStdString()))
+                                         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not save the preset", "Check that the presets folder can be written to.");
+                                 });
         }
 
         PluginProcessor& processor;
 
-        juce::ComboBox categoryBox;
         PresetBox presetBox { "TopModel" };
         juce::TextButton prevBtn;
         juce::TextButton nextBtn;
         juce::TextButton saveBtn;
-        juce::TextButton eraseBtn;
 
         juce::TextButton undoBtn;
         ABButton abBtn { processor.getABCompare() };

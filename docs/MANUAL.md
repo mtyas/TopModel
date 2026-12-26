@@ -38,11 +38,10 @@ Because every vibration is simulated dynamically:
 ![Full TopModel UI](images/topmodel_full.png)
 
 The TopModel interface is arranged into clear logical layers:
-1. **Header Bar**: Preset selection, category filtering, preset saving/deleting, undo/redo, voice polyphony, and master output metering.
-2. **Physical Scope / Visualizer**: Real-time display of the vibrating standing wave, exciter contact point, and pickup sensor.
-3. **Synthesis Row 1**: Exciter Engine (left) and Resonator Modal Bank (right).
-4. **Synthesis Row 2**: Body & Pickup Transduction (left) and Multi-FX Engine (right).
-5. **Interactive Keyboard**: Full 88-key responsive layout with pitch bend and mod wheel response.
+1. **Header Bar**: Preset browser, saving, undo/redo, voice polyphony, and master output metering.
+2. **Upper row**: What strikes (Exciter, left) and what sounds (Resonator, right), with the moving picture of the string, bar or skin.
+3. **Lower row**: Body and Pickup (left), then Preamp, Modulation and Reverb (right).
+4. **Interactive Keyboard**: Full 88-key responsive layout with pitch bend and mod wheel response.
 
 ### Knobs, Values and Pictures
 
@@ -61,17 +60,10 @@ The TopModel interface is arranged into clear logical layers:
 ### Controls
 
 - **Branding Badge**: TOPMODEL | PHYSICAL MODELING SYNTHESIZER | MTYAS.
-- **Category Filter Dropdown**: Quickly narrows presets down to All, Bass, Lead, Keys, Plucks, Pads, Percussion, or any user-created custom categories.
-- **Previous / Next Buttons (<, >)**: Steps sequentially through presets within the selected category filter.
-- **Preset Selector Dropdown**: Displays the active preset name. Click the name to open the list. Type to search in the names and categories; click a star to mark a favourite, and **Favourites** to see only those. A click or the up and down keys load a preset while the list stays open, so you can try one after the other. Return, a double-click, Escape or a click outside close it. The search always goes through every category.
-- **SAVE Button**:
-  - Prompts a modal dialog to save the current sound.
-  - Choose an existing category or type a new custom category name.
-  - Saving under the name of an existing pre-built factory preset safely stores a user override in %LOCALAPPDATA%/TopModel/Presets/.
-- **DELETE Button**:
-  - Prompts a confirmation dialog to permanently erase the currently selected preset.
-  - Erasing a user preset deletes its XML file from disk.
-  - Erasing a factory preset records its name in deleted_presets.txt, persistently removing it from the browser while leaving the base binary intact.
+- **Preset browser**: Click the preset's name to open it. On the left are the categories, with **All presets**, **Favourites**, **Last used** and **Your presets** above them. Type to search in names, categories and descriptions. Click a star to mark a favourite. A click or the up and down keys load a preset while the browser stays open, so you can try one after the other; **Random** loads any of those shown. Return, a double-click, Escape or a click outside close it.
+- **Previous / Next Buttons (<, >)**: Step through the presets that the browser shows: the chosen category, or your favourites.
+- **SAVE Button**: Saves the sound as a preset of your own, in a category of the list or a new one. It asks before it replaces a preset. Your version of a factory preset hides the original; delete yours and the original comes back.
+- **Rename or delete** your own presets with a right-click in the browser. They are files in `%APPDATA%/TopModel/Presets` (Windows) or `~/Library/TopModel/Presets` (Mac).
 - **MIDI LEARN Button**: When toggled ON, clicking any rotary knob primes it for MIDI CC mapping. Move any hardware MIDI controller knob to complete assignment.
 - **PLAY... Button**: Rolls, strumming, audio input, tuning, MPE and aftertouch (see section 10).
 - **UNDO / REDO Buttons**: Step backwards and forwards through parameter adjustments (also Ctrl/Cmd+Z, and Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z).
@@ -85,7 +77,7 @@ The TopModel interface is arranged into clear logical layers:
 
 ![Visualizer](images/visualizer.png)
 
-The top visualizer is a physical oscilloscope driven by the instantaneous vibrational state of the active voices:
+The picture in the resonator section is a physical oscilloscope driven by the instantaneous vibrational state of the active voices:
 - **Standing Wave Motion**: Displays the superposition of active modal partials. Uses continuous phasor envelope tracking ($r_m = \sqrt{x_m^2 + y_m^2}$) so that vibrations remain smoothly animated throughout note attack, sustain, and decay.
 - **Boundary Conditions**:
   - *Clamped Tine / Reed*: Clamped on the left, maximum excursion at the free vibrating tip on the right.
@@ -125,7 +117,7 @@ The picture shows the **force on the string** over time for the current settings
 
 ### Parameters
 
-- **Hardness**: Controls the elasticity of the contact head (0.0 = soft felt, 1.0 = hard wood/metal).
+- **Hardness**: Controls the elasticity of the contact head (0.0 = soft felt, 1.0 = hard wood/metal). Above 70 % the stroke itself is heard too, stronger the harder it gets: the knock of the stick, the snap of the pick.
 - **Position**: Normalized physical contact point along the resonator length ($0.02$ to $0.98$).
 - **Snap (Pluck)**: How suddenly the pick lets go.
 - **Bow Speed / Bow Force (Bow)**: How fast the bow is drawn and how hard it presses. **Bite** sets how hard it grips at the start.
@@ -183,8 +175,8 @@ The third list fixes something to the string (or bar, or skin). **SIZE** and **P
 | Object | What it does |
 | :--- | :--- |
 | **Rubber** | Mutes the partials that move at that place; a large piece leaves a thud |
-| **Bolt** | Its weight lowers those partials: gongs and bells, and a slightly lower note |
-| **Screw** | Wedged between the strings, it raises them and shortens the note |
+| **Bolt** | Lies loose on the string. Its weight lowers those partials, and every strong swing throws it up: it rattles, never twice the same, until the string is too quiet to lift it |
+| **Screw** | Wedged between the strings, it raises them and shortens the note, and its thread grinds against the wire: a sizzle that comes and goes at random |
 | **Paper** | Buzzes against the string for as long as it swings widely |
 
 A partial that stands still at the object's place doesn't notice it. At 50 % that is every even one, at 33 % every third.
@@ -227,12 +219,16 @@ Converts mechanical vibration into an electrical audio signal:
 
 Each effect has its picture: what the preamp does to a wave, the movement of the modulation (or the echoes of the tape delay), and the tail of the reverb. Drag them for Tone and Drive, Rate and Depth, Size and Damp.
 
-### Analog Preamp
+### Preamp
 
-- **Modes**:
-  - Clean: Linear ultra-transparent buffer.
-  - Tube ADAA: Triode tube emulation using 1st-order Anti-Derivative Anti-Aliasing (ADAA) to eliminate digital aliasing foldback.
-  - Analog Tape: Smooth tape hysteresis saturation with gentle high-frequency soft limiting.
+- **Modes**, from gentle to rough. All of them are free of digital aliasing at normal playing levels:
+  - Clean: Changes nothing.
+  - Transformer: An iron core. The bass saturates first and grows thick, the top stays open.
+  - Console: A solid-state channel, clean for long, then a firm edge.
+  - Warm Tube: A triode, with the even harmonics of the lopsided curve.
+  - Germanium: One transistor off its middle: a lopsided fuzz that thins out as the note fades.
+  - Diodes: Two diodes back to back. Hard, buzzy, square.
+  - Analog Tape: Soft saturation with a gentle loss of treble.
 - **Drive**: Saturation amount.
 - **Tone**: Preamp tilt equalization.
 - **Level**: Output trim gain.
@@ -240,16 +236,12 @@ Each effect has its picture: what the preamp does to a wave, the movement of the
 ### Modulation Multi-FX
 
 - **Modes**:
-  - Chorus: True stereo quadrature BBD chorus.
-  - Tremolo: Sine/triangular optical amplitude modulation.
-  - Flanger: Short BBD delay with regenerative feedback and through-zero phase cancellation.
-  - Ensemble: 3-phase modulated multi-voice analog string ensemble chorus.
-  - Phaser: 4-stage allpass filter cascade with resonant feedback notch sweep.
-  - Wow & Flutter: Dual-rate analog motor drift with tape scrape flutter.
-  - Tape Delay: Warm analog tape echo with filtered feedback.
-- **Rate**: Modulation frequency ($0.05\text{ Hz}$ to $8.0\text{ Hz}$).
-- **Depth**: Modulation depth / delay feedback.
-- **Mod Mix**: Wet/dry effect balance.
+  - Chorus, Flanger, Ensemble (three phases, as in string machines), Tremolo (left against right) and Phaser (six stages; it stays stable up to 100 % depth).
+  - Wow & Flutter: A tape machine that has seen better days. **Wow** and **Wow Rate** set the slow drift, **Flutter** and **Flutter Rate** the quick trembling (up to 60 Hz, where it turns into a growl). **Mix** at 100 % is tape alone; below that the detuned copy beats against the original.
+  - Tape Delay: Echoes left and right that lose treble with every repeat. The second list ties the time to the **tempo of the song**, from 1/32 to a whole bar, with triplets and dotted notes; the right side plays three quarters of it. Change the time and the tape changes speed, as a real one does. **Wobble** makes the tape run unsteadily.
+- **Shape** (second list): the path of the movement. Sine, Triangle, Ramp, Pulse, **Wander** (glides from one random place to the next) and **Steps** (jumps between them).
+- **Random**: Makes every turn a little faster or slower, wider or narrower than the last. At 0 % the movement repeats exactly.
+- **Rate, Depth, Mix**: How fast, how far and how much.
 
 ### Reverb Acoustics
 
@@ -257,7 +249,7 @@ Each effect has its picture: what the preamp does to a wave, the movement of the
   - Plate: 1960s steel plate reverb with high-density diffusion and sparkling metallic tail.
   - Room: Intimate acoustic studio chamber with natural early reflections.
   - Hall: Expansive concert hall with cathedral pre-delay and smooth long decay.
-  - Spring: Dual-spring reverb tank with authentic chirp dispersion and metallic drip.
+  - Spring: Three springs in a tank. High notes travel slower along a coil than low ones, so every echo is drawn out into a chirp, and again on each trip. Play short, hard notes to hear it drip. **Size** is how long the springs keep going, **Damp** the felt at their ends.
 - **Size**: Virtual room dimensions.
 - **Damp**: High-frequency absorption.
 - **Rev Mix**: Reverb wet/dry blend.
@@ -313,16 +305,19 @@ Roll, strum and the audio input are part of a preset. The keyboard settings and 
 
 ## 11. Preset Library Directory
 
-TopModel includes **208 handcrafted factory presets**:
+TopModel includes **57 new presets**, each with a line about it in the browser, and all of the 208 presets of version 1:
 
-| Category | Presets | Sonic Character |
+| Category | Presets | What is in it |
 | :--- | :---: | :--- |
-| **Bass** | 32 | Sub-bass quakes, dynamic slaps, biting acid wires, bowed contrabasses, 808 membrane kicks, electrostatic reed pulses. |
-| **Lead** | 32 | Singing bowed plates, screaming tube leads, crystalline tine soloists, thereminic glides, cutting sync reeds. |
-| **Keys** | 41 | Rhodes-style magnetic tines, Wurlitzer reeds, acoustic grand soundboard blooms, honky-tonks, celestas, and prepared pianos. |
-| **Plucks** | 33 | Liquid harps, snappy kotos, dulcimers, sitar jawari buzz, thumb kalimbas, and lute pizzicatos. |
-| **Pads** | 33 | Bowed soundboard washes, ambient shimmer plates, frozen glacial drones, granular washes, tape-flutter atmospheres. |
-| **Percussion** | 37 | Tectonic gongs, steelpans, log drums, metallic click drums, tuned tablas, taiko punches, and anvils. |
+| **Keys** | 9 | Tine and reed pianos, a felt upright, pianos with bolts and screws, a clavinet through the phaser, a celesta, a worn toy piano |
+| **Bass** | 7 | Upright, transformer and germanium basses, slap, a tine sub, a bowed wreck, a rubber mute |
+| **Plucks** | 9 | Steel and nylon guitars, surf guitar with springs, harp, kalimba, harpsichord, sitar, echoes in tempo |
+| **Bowed** | 6 | Cello, fiddle, a string machine, bowed vibraphone and glass, a fuzz lead |
+| **Pads** | 6 | Slow bronze, air over strings, old tape, a frozen phaser, half bell half string |
+| **Mallets** | 7 | Marimbas (one rolls by itself), vibraphone, steel pan, gamelan, a failing music box |
+| **Drums** | 7 | Toms, a kick, hand drum, timpani roll, brushes, scrap metal, a dub rim shot |
+| **Textures** | 6 | Kicked spring tank, rain on tin, a cassette left in the sun, clockwork, a chopped drone |
+| **V1 Bass, V1 Lead, V1 Keys, V1 Plucks, V1 Pads, V1 Percussion** | 208 | The presets of version 1 |
 
 ---
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../PhysicalConstants.h"
+#include "SpringTank.h"
 #include <cmath>
 #include <vector>
 #include <array>
@@ -32,10 +33,6 @@ namespace ModelKeys
             const std::array<int, 8> hallCombs  = { 1823, 2011, 2203, 2417, 2659, 2903, 3167, 3449 };
             const std::array<int, 4> hallAps    = { 821, 647, 499, 367 };
 
-            // 4. Spring Reverb lengths (3-spring tank)
-            const std::array<int, 4> springCombs = { 1087, 1381, 1693, 1987 };
-            const std::array<int, 6> springChirpAps = { 113, 157, 211, 281, 359, 439 };
-
             for (size_t i = 0; i < combsL.size(); ++i)
             {
                 combsL[i].init(static_cast<size_t>(hallCombs[i] * scale) + 32);
@@ -48,11 +45,7 @@ namespace ModelKeys
                 allpassesR[i].init(static_cast<size_t>((hallAps[i] + 31) * scale) + 16);
             }
 
-            for (size_t i = 0; i < springDispL.size(); ++i)
-            {
-                springDispL[i].init(static_cast<size_t>(springChirpAps[i] * scale) + 8);
-                springDispR[i].init(static_cast<size_t>((springChirpAps[i] + 19) * scale) + 8);
-            }
+            spring.prepare(fs);
 
             reset();
         }
@@ -63,11 +56,7 @@ namespace ModelKeys
             for (auto& c : combsR) c.reset();
             for (auto& a : allpassesL) a.reset();
             for (auto& a : allpassesR) a.reset();
-            for (auto& d : springDispL) d.reset();
-            for (auto& d : springDispR) d.reset();
-
-            springBpStateX1 = 0.0f; springBpStateY1 = 0.0f;
-            springBpStateX2 = 0.0f; springBpStateY2 = 0.0f;
+            spring.reset();
         }
 
         void configure(Type type, float roomSize, float dampingVal, float mixAmount, bool enabled = true)
@@ -155,23 +144,8 @@ namespace ModelKeys
                 }
 
                 case Type::Spring:
-                {
-                    // Spring tank delay lines
-                    const std::array<int, 4> springCombs = { 1087, 1381, 1693, 1987 };
-                    const float feedback = 0.65f + 0.28f * sizeParam;
-                    const float damp = 0.10f + dampParam * 0.45f;
-
-                    for (size_t i = 0; i < 4; ++i)
-                    {
-                        combsL[i].setDelay(static_cast<size_t>(springCombs[i] * scale));
-                        combsL[i].feedback = feedback;
-                        combsL[i].damp = damp;
-                        combsR[i].setDelay(static_cast<size_t>((springCombs[i] + 43) * scale));
-                        combsR[i].feedback = feedback;
-                        combsR[i].damp = damp;
-                    }
+                    spring.set(sizeParam, dampParam);
                     break;
-                }
             }
         }
 
@@ -190,33 +164,9 @@ namespace ModelKeys
 
             if (reverbType == Type::Spring)
             {
-                // Spring Tank Model:
-                // 1. Transient dispersion cascade: allpasses delay high frequencies behind low frequencies (iconic "boing/chirp")
-                float dispersedL = (sampleL + sampleR) * 0.022f;
-                float dispersedR = dispersedL;
-
-                for (size_t i = 0; i < springDispL.size(); ++i)
-                {
-                    dispersedL = springDispL[i].process(dispersedL);
-                    dispersedR = springDispR[i].process(dispersedR);
-                }
-
-                // 2. Parallel spring coils
-                for (size_t i = 0; i < 4; ++i)
-                {
-                    outL += combsL[i].process(dispersedL);
-                    outR += combsR[i].process(dispersedR);
-                }
-
-                // 3. Spring tank transducer band-pass filter (~180 Hz to ~4.5 kHz)
-                // Eliminates deep rumble and harsh fizz, giving authentic vintage spring tank color
-                springBpStateX1 += 0.35f * (outL - springBpStateX1);
-                springBpStateY1 += 0.08f * (springBpStateX1 - springBpStateY1);
-                outL = (springBpStateX1 - springBpStateY1) * 1.35f;
-
-                springBpStateX2 += 0.35f * (outR - springBpStateX2);
-                springBpStateY2 += 0.08f * (springBpStateX2 - springBpStateY2);
-                outR = (springBpStateX2 - springBpStateY2) * 1.35f;
+                spring.process((sampleL + sampleR) * 0.5f, outL, outR);
+                outL *= springLevel;
+                outR *= springLevel;
             }
             else // Plate, Room, Hall
             {
@@ -317,35 +267,6 @@ namespace ModelKeys
             }
         };
 
-        // Dispersive allpass for spring chirp/boing (negative feedforward, positive feedback)
-        struct DispersiveAllpass
-        {
-            std::vector<float> buf;
-            size_t idx = 0;
-            static constexpr float g = 0.65f;
-
-            void init(size_t size)
-            {
-                buf.assign(std::max<size_t>(size, 4), 0.0f);
-                idx = 0;
-            }
-
-            void reset()
-            {
-                std::fill(buf.begin(), buf.end(), 0.0f);
-                idx = 0;
-            }
-
-            inline float process(float in)
-            {
-                const float bufOut = buf[idx];
-                const float out = -g * in + bufOut;
-                buf[idx] = in + g * out;
-                if (++idx >= buf.size()) idx = 0;
-                return out;
-            }
-        };
-
         double fs = 44100.0;
         bool isEnabled = true;
         Type reverbType = Type::Plate;
@@ -358,12 +279,7 @@ namespace ModelKeys
         std::array<Allpass, 4> allpassesL;
         std::array<Allpass, 4> allpassesR;
 
-        // Dispersive cascade for spring reverb
-        std::array<DispersiveAllpass, 6> springDispL;
-        std::array<DispersiveAllpass, 6> springDispR;
-
-        // Spring bandpass states
-        float springBpStateX1 = 0.0f, springBpStateY1 = 0.0f;
-        float springBpStateX2 = 0.0f, springBpStateY2 = 0.0f;
+        static constexpr float springLevel = 0.8f;
+        SpringTank spring;
     };
 }

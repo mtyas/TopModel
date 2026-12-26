@@ -1,4 +1,6 @@
 #include "FactoryPresets.h"
+#include <algorithm>
+#include <cstddef>
 
 namespace ModelKeys
 {
@@ -77,7 +79,7 @@ namespace ModelKeys
                     { "materialBalance", 0.70f },
                     { "bodyType", 0.0f },          // Off
                     { "bodySize", 1.0f },
-                    { "bodyResonance", 0.0f },
+                    { "bodyResonance", 0.1f },
                     { "bodyMix", 0.0f },
                     { "pickupType", 1.0f },        // Piezo
                     { "pickupPos", 0.75f },
@@ -269,7 +271,7 @@ namespace ModelKeys
                     { "materialBalance", 0.35f },
                     { "bodyType", 0.0f },          // Off
                     { "bodySize", 1.0f },
-                    { "bodyResonance", 0.0f },
+                    { "bodyResonance", 0.1f },
                     { "bodyMix", 0.0f },
                     { "pickupType", 0.0f },        // Electromagnetic
                     { "pickupPos", 0.88f },
@@ -5135,7 +5137,7 @@ namespace ModelKeys
                     { "materialBalance", 0.45f },
                     { "bodyType", 0.0f },          // Off
                     { "bodySize", 1.0f },
-                    { "bodyResonance", 0.0f },
+                    { "bodyResonance", 0.1f },
                     { "bodyMix", 0.0f },
                     { "pickupType", 1.0f },        // Piezo
                     { "pickupPos", 0.78f },
@@ -6677,7 +6679,7 @@ namespace ModelKeys
                     { "materialBalance", 0.45f },
                     { "bodyType", 0.0f },          // Off
                     { "bodySize", 1.0f },
-                    { "bodyResonance", 0.0f },
+                    { "bodyResonance", 0.1f },
                     { "bodyMix", 0.0f },
                     { "pickupType", 1.0f },        // Piezo
                     { "pickupPos", 0.76f },
@@ -8075,7 +8077,7 @@ namespace ModelKeys
                     { "materialBalance", 0.38f },
                     { "bodyType", 0.0f },          // Off
                     { "bodySize", 1.0f },
-                    { "bodyResonance", 0.0f },
+                    { "bodyResonance", 0.1f },
                     { "bodyMix", 0.0f },
                     { "pickupType", 1.0f },        // Piezo
                     { "pickupPos", 0.78f },
@@ -8267,7 +8269,7 @@ namespace ModelKeys
                     { "materialBalance", 0.55f },
                     { "bodyType", 0.0f },          // Off
                     { "bodySize", 1.0f },
-                    { "bodyResonance", 0.0f },
+                    { "bodyResonance", 0.1f },
                     { "bodyMix", 0.0f },
                     { "pickupType", 1.0f },        // Piezo
                     { "pickupPos", 0.80f },
@@ -8820,7 +8822,7 @@ namespace ModelKeys
 
             // Metallic Click Drum
             presets.push_back({
-                "Metallic Click Drum", "Percussion",
+                "Metallic Click Drum 2", "Percussion",
                 {
                     { "exciterType", 0.000f },
                     { "hardness", 0.920f },
@@ -9763,7 +9765,9 @@ namespace ModelKeys
     std::vector<Preset> FactoryPresets::getAll()
     {
         std::vector<Preset> presets;
-        presets.reserve(210);
+        presets.reserve(280);
+        addNewPresets(presets);
+        const auto older = static_cast<std::ptrdiff_t>(presets.size());
         addBassPresets(presets);
         addLeadPresets(presets);
         addKeysPresets(presets);
@@ -9771,6 +9775,8 @@ namespace ModelKeys
         addPadPresets(presets);
         addPercussionPresets(presets);
         addPreparedPresets(presets);
+        // The presets of version 1, unchanged, have categories of their own
+        std::for_each(presets.begin() + older, presets.end(), [](Preset& p) { p.category = "V1 " + p.category; });
         return presets;
     }
 }

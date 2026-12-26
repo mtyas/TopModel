@@ -52,6 +52,7 @@ namespace ModelKeys
     VisualizerComponent::VisualizerComponent(PluginProcessor& p)
         : processor(p)
     {
+        setTooltip("Drag the tool, the pickup or the object along the string, or up and down");
         startTimerHz(60);
     }
 
@@ -152,8 +153,8 @@ namespace ModelKeys
         g.drawRoundedRectangle(bounds, 6.0f, 1.0f);
 
         const float midY = bounds.getCentreY();
-        const float spanX = bounds.getWidth() - 70.0f;
-        const float startX = bounds.getX() + 35.0f;
+        const float spanX = bounds.getWidth() - 44.0f;
+        const float startX = bounds.getX() + 22.0f;
         const float endX = startX + spanX;
 
         // Grid lines (studio oscilloscope reference marks)
@@ -329,12 +330,14 @@ namespace ModelKeys
         g.setColour(exciterCol);
         const auto labelAt = [&](float x, float y, const juce::String& text)
         {
-            const float w = 230.0f;
+            const float w = 200.0f;
             g.drawText(text, juce::Rectangle<float>(juce::jlimit(bounds.getX() + 4.0f, bounds.getRight() - w - 4.0f, x - w * 0.5f), y, w, 14.0f),
                        x - w * 0.5f < bounds.getX() + 4.0f ? juce::Justification::centredLeft
                                                            : (x + w * 0.5f > bounds.getRight() - 4.0f ? juce::Justification::centredRight : juce::Justification::centred), false);
         };
-        labelAt(contactPixelX, bounds.getY() + 24.0f, describe(Part::Exciter));
+        const bool roomRight = contactPixelX + 14.0f + 200.0f < bounds.getRight() - 4.0f; // beside the tool, not under it
+        g.drawText(describe(Part::Exciter), juce::Rectangle<float>(roomRight ? contactPixelX + 14.0f : contactPixelX - 214.0f, bounds.getY() + 22.0f, 200.0f, 14.0f),
+                   roomRight ? juce::Justification::centredLeft : juce::Justification::centredRight, false);
 
         // An object on the string rides on it
         if (const int object = static_cast<int>(*apvts.getRawParameterValue("prepObject")); object > 0)
@@ -376,12 +379,12 @@ namespace ModelKeys
 
         // 7. Geometry Mode Badge in top-left
         juce::String geoName = "STRING";
-        if (resType == ResonatorType::ClampedTine) geoName = "CLAMPED TINE (RHODES)";
-        else if (resType == ResonatorType::FreeBar) geoName = "FREE BAR (MARIMBA)";
-        else if (resType == ResonatorType::Membrane) geoName = "CIRCULAR MEMBRANE";
-        else if (resType == ResonatorType::Plate) geoName = "METALLIC PLATE";
-        else if (resType == ResonatorType::ClampedReed) geoName = "CLAMPED REED (WURLI)";
-        else if (resType == ResonatorType::SteelPan) geoName = "STEELPAN SHELL";
+        if (resType == ResonatorType::ClampedTine) geoName = "CLAMPED TINE";
+        else if (resType == ResonatorType::FreeBar) geoName = "FREE BAR";
+        else if (resType == ResonatorType::Membrane) geoName = "DRUM HEAD, FROM THE SIDE";
+        else if (resType == ResonatorType::Plate) geoName = "METAL PLATE, FROM THE SIDE";
+        else if (resType == ResonatorType::ClampedReed) geoName = "CLAMPED REED";
+        else if (resType == ResonatorType::SteelPan) geoName = "STEEL PAN, FROM THE SIDE";
 
         if (const float morph = *apvts.getRawParameterValue("morph"); morph > 0.0f)
         {
@@ -398,13 +401,13 @@ namespace ModelKeys
         g.setColour(CustomLookAndFeel::textDimmed);
         g.setFont(juce::FontOptions(11.0f));
         g.drawText(activeVoices > 0 ? juce::String(activeVoices) + (activeVoices == 1 ? " voice" : " voices")
-                                    : juce::String("Drag the tools along the string, or up and down"), top, juce::Justification::centredRight);
+                                    : juce::String("Drag the tools"), top, juce::Justification::centredRight);
     }
 
     juce::Rectangle<float> VisualizerComponent::plot() const
     {
         const auto bounds = getLocalBounds().toFloat().reduced(2.0f);
-        return bounds.withTrimmedLeft(35.0f).withTrimmedRight(35.0f);
+        return bounds.withTrimmedLeft(22.0f).withTrimmedRight(22.0f);
     }
 
     std::pair<juce::String, juce::String> VisualizerComponent::parametersOf(Part part) const

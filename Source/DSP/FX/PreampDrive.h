@@ -24,6 +24,8 @@ namespace ModelKeys
             bumpS1_R = 0.0f; bumpS2_R = 0.0f;
             dcX_L = 0.0f; dcY_L = 0.0f;
             dcX_R = 0.0f; dcY_R = 0.0f;
+            extraL = {};
+            extraR = {};
         }
 
         void configure(PreampType type, float driveAmount, float toneAmount, float outLevel, bool enabled = true)
@@ -41,6 +43,14 @@ namespace ModelKeys
             const float cutoff = 1500.0f + 14500.0f * (tone * tone);
             const float w0 = 2.0f * 3.14159265f * cutoff / static_cast<float>(fs);
             toneCoeff = std::clamp(w0 / (1.0f + w0), 0.02f, 0.98f);
+
+            const auto pole = [this](float hz) { return 1.0f - std::exp(-2.0f * 3.14159265f * std::min(hz / static_cast<float>(fs), 0.45f)); };
+            ironSplit = pole(170.0f);
+            airSplit = pole(5200.0f);
+            subSplit = pole(preampType == PreampType::Germanium ? 90.0f : 25.0f);
+            biteSplit = pole(1400.0f);
+            sagUp = pole(60.0f);
+            sagDown = pole(5.0f);
 
             // EQ Filter configuration (Tube Cathode Warmth vs Tape Head Bump)
             if (preampType == PreampType::Tape && drive > 0.01f)
@@ -94,11 +104,99 @@ namespace ModelKeys
                 return;
             }
 
+            if (static_cast<int>(preampType) > static_cast<int>(PreampType::Tape))
+            {
+                sampleL = processSolid(sampleL, lpStateL, extraL, dcX_L, dcY_L);
+                sampleR = processSolid(sampleR, lpStateR, extraR, dcX_R, dcY_R);
+                return;
+            }
+
             sampleL = processChannel(sampleL, lpStateL, bumpS1_L, bumpS2_L, dcX_L, dcY_L);
             sampleR = processChannel(sampleR, lpStateR, bumpS1_R, bumpS2_R, dcX_R, dcY_R);
         }
 
     private:
+        /** A curve that is straight up to `knee` and then bends over to `limit`, for either half of the wave.
+            Taking the slope of its integral between two samples instead of its value keeps the hard ones from aliasing. */
+        struct Bend
+        {
+            double before = 0.0;
+
+            static double area(double x, double knee, double limit) noexcept
+            {
+                const double a = std::abs(x), over = a - knee, room = limit - knee;
+                if (over <= 0.0) return 0.5 * x * x;
+                const double u = over / room;
+                return 0.5 * knee * knee + knee * over + room * room * (u + std::log1p(std::exp(-2.0 * u)) - 0.6931471805599453);
+            }
+            static double curve(double x, double knee, double limit) noexcept
+            {
+                const double a = std::abs(x);
+                const double y = a <= knee ? a : knee + (limit - knee) * std::tanh((a - knee) / (limit - knee));
+                return x < 0.0 ? -y : y;
+            }
+            float process(double x, double kneeUp, double limitUp, double kneeDown, double limitDown) noexcept
+            {
+                const auto areaOf = [&](double v) { return v >= 0.0 ? area(v, kneeUp, limitUp) : area(v, kneeDown, limitDown); };
+                const double step = x - before, middle = 0.5 * (x + before);
+                const double y = std::abs(step) > 1.0e-4 ? (areaOf(x) - areaOf(before)) / step
+                                                         : (middle >= 0.0 ? curve(middle, kneeUp, limitUp) : curve(middle, kneeDown, limitDown));
+                before = x;
+                return static_cast<float>(y);
+            }
+        };
+        struct Extra { float sub = 0.0f, low = 0.0f, air = 0.0f, bite = 0.0f, sag = 0.0f; Bend first, second; };
+
+        inline float processSolid(float in, float& lpState, Extra& e, float& dcX, float& dcY)
+        {
+            float sat = 0.0f;
+            e.sub += subSplit * (in - e.sub);
+            switch (preampType)
+            {
+                case PreampType::Transformer:
+                {
+                    // The core fills up with slow swings long before fast ones: the bass thickens and rounds off,
+                    // and what is above it stays clear until the very end
+                    e.low += ironSplit * (in - e.low);
+                    const float iron = e.first.process(e.low * gain * 1.9f, 0.15, 0.80, 0.15, 0.72);
+                    sat = e.second.process(iron * 1.15f + (in - e.low) * gain * 0.8f, 0.55, 1.15, 0.55, 1.15);
+                    // the winding rings a little at the top
+                    e.air += airSplit * (sat - e.air);
+                    sat += 0.35f * drive * (sat - e.air);
+                    break;
+                }
+                case PreampType::Diodes:
+                    // Bass out before, so that chords stay readable; then nothing until the diodes open, and a wall
+                    e.bite += biteSplit * (in - e.bite);
+                    sat = 1.25f * e.first.process((in - 0.8f * e.sub + 0.5f * drive * (in - e.bite)) * gain * 1.8f, 0.34, 0.62, 0.34, 0.62);
+                    break;
+                case PreampType::Germanium:
+                {
+                    // Loud notes push the transistor off its middle; it needs a moment to come back, and starves small sounds meanwhile
+                    const float size = std::abs(in) * gain;
+                    e.sag += (size > e.sag ? sagUp : sagDown) * (size - e.sag);
+                    const float off = std::min(0.85f, 0.10f + 0.42f * e.sag) * drive;
+                    sat = 1.15f * e.first.process((in - 0.5f * e.sub) * gain * 1.7f - off, 0.12, 0.95, 0.05, 0.42);
+                    break;
+                }
+                case PreampType::Console:
+                    // Straight for a long time, a firm edge, and the presence of a desk pushed into the red
+                    e.bite += biteSplit * (in - e.bite);
+                    sat = e.first.process((in + 0.45f * drive * (in - e.bite)) * gain * 1.1f, 0.62, 0.90, 0.55, 0.82);
+                    break;
+                case PreampType::Clean:
+                case PreampType::Tube:
+                case PreampType::Tape:
+                    break;
+            }
+
+            lpState += toneCoeff * (sat - lpState);
+            const float dcOut = lpState - dcX + 0.995f * dcY;
+            dcX = lpState;
+            dcY = dcOut;
+            return dcOut * (level / std::sqrt(gain));
+        }
+
         inline float processChannel(float in, float& lpState, float& bS1, float& bS2, float& dcX, float& dcY)
         {
             // 1. Coloration EQ: Cathode low shelf (Tube) or Head Bump (Tape)
@@ -149,6 +247,9 @@ namespace ModelKeys
         float level = 1.0f;
         float gain = 1.0f;
         float toneCoeff = 0.5f;
+
+        float ironSplit = 0.02f, airSplit = 0.5f, subSplit = 0.01f, biteSplit = 0.2f, sagUp = 0.01f, sagDown = 0.001f;
+        Extra extraL, extraR;
 
         float bump_b0 = 1.0f, bump_b1 = 0.0f, bump_b2 = 0.0f;
         float bump_a1 = 0.0f, bump_a2 = 0.0f;

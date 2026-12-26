@@ -8,7 +8,7 @@
 
 namespace ModelKeys
 {
-    class VisualizerComponent : public juce::Component, private juce::Timer
+    class VisualizerComponent : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
         VisualizerComponent(PluginProcessor& p);

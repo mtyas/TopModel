@@ -36,6 +36,8 @@ namespace ModelKeys
             bpY1 = 0.0f;
             bpY2 = 0.0f;
             rngState = 123456789u;
+            knockLevel = 0.0f;
+            bowThermalPhase = 0.0f;
         }
 
         void setPitchBendFactor(float factor) noexcept
@@ -80,6 +82,21 @@ namespace ModelKeys
             hertzianP = 1.8f + 1.2f * dynamicHardness;
             peakForce = velocity * (0.75f + 0.45f * dynamicHardness);
 
+            // The hardest tools don't only push the string: you hear them hit it. From 70% hardness on.
+            const float hard = std::clamp((dynamicHardness - 0.70f) / 0.28f, 0.0f, 1.0f);
+            const float attack = hard * hard * (3.0f - 2.0f * hard);
+            peakForce *= 1.0f + 0.45f * attack;
+            knockLevel = velocity * attack * (0.45f + 0.55f * strikeClick) * (type == ExciterType::Strike ? 1.0f : 0.8f);
+            if (type != ExciterType::Strike && type != ExciterType::Pluck)
+                knockLevel = 0.0f;
+            knockEnv = 1.0f;
+            knockDecay = static_cast<float>(std::exp(-1.0 / ((type == ExciterType::Strike ? 0.0022 : 0.0011) * fs)));
+            const float knockTone = type == ExciterType::Strike ? 2600.0f : 4300.0f;
+            knockStep = static_cast<float>(2.0 * 3.141592653589793 * std::min(knockTone / fs, 0.2));
+            knockPhase = 0.0f;
+            knockLow = 0.0f;
+            knockLowCoeff = static_cast<float>(1.0 - std::exp(-2.0 * 3.141592653589793 * 900.0 / fs));
+
             // Strike click transient: authentic felt/wood core knock transient
             const float clickSec = std::clamp(0.0012f * (1.2f - 0.6f * dynamicHardness), 0.0002f, 0.0025f);
             clickDurationSamples = std::max(2.0f, static_cast<float>(clickSec * fs));
@@ -87,7 +104,7 @@ namespace ModelKeys
 
             // 2. Pluck / Tangent initialization
             // Scaled potential energy release with pitch-dependent release timing (thicker low strings release over a slightly longer displacement time)
-            pluckDisplacement = velocity * (1.55f + 0.85f * dynamicHardness);
+            pluckDisplacement = velocity * (1.55f + 0.85f * dynamicHardness) * (1.0f + 0.35f * attack);
             const float pluckSec = std::clamp((0.28f / freq) * (0.85f - 0.35f * dynamicHardness), 0.00035f, 0.0035f);
             pluckReleaseSamples = std::max(4.0f, static_cast<float>(pluckSec * fs));
 
@@ -309,9 +326,9 @@ namespace ModelKeys
                     const float velFactor = 1.0f / (1.0f + (relVel * relVel) / (v0 * v0));
                     const float mu = mu_d + (mu_s - mu_d) * velFactor;
 
-                    bowThermalPhase += 0.00035f;
+                    bowThermalPhase += static_cast<float>(87.0 / fs); // 14 times a second
                     if (bowThermalPhase > 6.2831853f) bowThermalPhase -= 6.2831853f;
-                    const float thermalFrictionMod = 1.0f + 0.035f * rosinGrit * std::sin(bowThermalPhase * 5.17f);
+                    const float thermalFrictionMod = 1.0f + 0.035f * rosinGrit * std::sin(bowThermalPhase);
                     const float frictionForce = normalForce * mu * rawHelmholtz * thermalFrictionMod;
 
                     // Rosin surface grit noise (tactile acoustic bow hair grain)
@@ -376,6 +393,22 @@ namespace ModelKeys
 
             currentForce = force;
             return force;
+        }
+
+        // The sound of the tool itself, which reaches the ear without going through the string
+        float processKnock() noexcept
+        {
+            if (knockLevel <= 0.0f)
+                return 0.0f;
+            const float noise = nextRandomFloat() * 2.0f - 1.0f;
+            const float raw = knockEnv * (0.55f * noise + 0.75f * std::sin(knockPhase));
+            knockPhase += knockStep;
+            if (knockPhase >= 6.2831853f) knockPhase -= 6.2831853f;
+            knockEnv *= knockDecay;
+            if (knockEnv < 1.0e-4f)
+                knockLevel = 0.0f;
+            knockLow += knockLowCoeff * (raw - knockLow); // no thud: that is the string's part
+            return knockLevel * (raw - knockLow);
         }
 
         bool isActive() const noexcept { return active; }
@@ -445,5 +478,6 @@ namespace ModelKeys
         float bpX1 = 0.0f, bpX2 = 0.0f, bpY1 = 0.0f, bpY2 = 0.0f;
 
         float currentForce = 0.0f;
+        float knockLevel = 0.0f, knockEnv = 0.0f, knockDecay = 0.99f, knockPhase = 0.0f, knockStep = 0.3f, knockLow = 0.0f, knockLowCoeff = 0.1f;
     };
 }

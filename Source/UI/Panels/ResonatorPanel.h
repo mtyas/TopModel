@@ -225,6 +225,8 @@ namespace ModelKeys
             area.removeFromTop(6);
 
             auto pictures = takeGraphArea(area);
+            vibration = pictures.removeFromLeft(pictures.getWidth() * 48 / 100);
+            pictures.removeFromLeft(6);
             const int count = pitchFall.isVisible() ? 3 : 2, width = (pictures.getWidth() - 6 * (count - 1)) / count;
             partials.setBounds(pictures.removeFromLeft(width));
             pictures.removeFromLeft(6);
@@ -232,18 +234,14 @@ namespace ModelKeys
             pictures.removeFromLeft(6);
             pitchFall.setBounds(pictures);
 
-            const int numActive = static_cast<int>(activeSliders.size());
-            if (numActive > 0)
-            {
-                const int knobWidth = area.getWidth() / numActive;
-                for (auto* s : activeSliders)
-                {
-                    s->setBounds(area.removeFromLeft(knobWidth).reduced(2));
-                }
-            }
+            layOutKnobs(area, { activeSliders.begin(), activeSliders.end() }, 10);
         }
 
+        /** The place for the moving picture of the string. */
+        juce::Rectangle<int> getVibrationArea() const noexcept { return vibration; }
+
     private:
+        juce::Rectangle<int> vibration;
         PluginProcessor& processor;
 
         juce::ComboBox typeBox;

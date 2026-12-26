@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(ModelKeys VERSION 1.1.0 LANGUAGES C CXX)
+project(ModelKeys VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,6 +31,7 @@ set(MODELKEYS_SOURCES
     Source/PluginEditor.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/FactoryPresets.cpp
+    Source/Presets/NewPresets.cpp
     Source/UI/CustomLookAndFeel.cpp
     Source/UI/VisualizerComponent.cpp
 )
@@ -80,6 +81,7 @@ add_executable(ModelKeys_Tests
     Source/PluginEditor.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/FactoryPresets.cpp
+    Source/Presets/NewPresets.cpp
     Source/UI/CustomLookAndFeel.cpp
     Source/UI/VisualizerComponent.cpp
 )

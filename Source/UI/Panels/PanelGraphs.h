@@ -138,8 +138,8 @@ namespace ModelKeys
 
         juce::Rectangle<float> plot() const { return getLocalBounds().toFloat().reduced(8.0f, 6.0f).withTrimmedTop(9.0f); }
         float value(const char* id) const { return processor.getAPVTS().getRawParameterValue(id)->load(); }
-        juce::String valueText(const Axis& a) const { return ControlInfo::text(value(a.id.toRawUTF8()), ControlInfo::unitOf(a.id, echoes())); }
-        virtual bool echoes() const { return false; }
+        juce::String valueText(const Axis& a) const { return ControlInfo::text(value(a.id.toRawUTF8()), ControlInfo::unitOf(a.id, effect())); }
+        virtual ControlInfo::Effect effect() const { return ControlInfo::Effect::Other; }
 
         /** Where the handle sits, on the part of the curve it changes. 0 to 1, from the bottom left. */
         virtual juce::Point<float> anchor() const = 0;
@@ -254,6 +254,7 @@ namespace ModelKeys
             std::vector<float> now;
             for (const auto* r : raw)
                 now.push_back(r->load());
+            now.push_back(static_cast<float>(processor.getTempo()));
             if (now != seen)
             {
                 seen = std::move(now);
@@ -307,10 +308,19 @@ namespace ModelKeys
             const bool bow = type == ExciterType::Bow, grains = type == ExciterType::Noise;
             if (bow) // three swings of the string, once the bow is moving
                 for (int i = 0; i < 4800; ++i) model.processSample();
-            const int length = bow ? 550 : (grains ? 7200 : 84);
+            const int length = bow ? 550 : (grains ? 7200 : 200);
             for (int i = 0; i < length; ++i) force.push_back(model.processSample());
+            if (!bow && !grains) // as long as the stroke is, and a little after
+            {
+                size_t last = 0;
+                float peak = 0.0f;
+                for (const float f : force) peak = std::max(peak, std::abs(f));
+                for (size_t i = 0; i < force.size(); ++i)
+                    if (std::abs(force[i]) > 0.02f * peak) last = i;
+                force.resize(std::min(force.size(), last + last / 5 + 4));
+            }
             bipolar = bow || grains;
-            span = bow ? "11 ms" : (grains ? "150 ms" : "1.7 ms");
+            span = bow ? juce::String("11 ms") : (grains ? juce::String("150 ms") : juce::String(static_cast<double>(force.size()) / 48.0, 1) + " ms");
             const float scale = bow ? 0.03f : (grains ? 0.45f : (type == ExciterType::Pluck ? 2.0f : 1.0f));
             curve.clear();
             const size_t step = grains ? 12 : 1;
@@ -597,32 +607,48 @@ namespace ModelKeys
     class ModulationGraph : public PanelGraph
     {
     public:
-        explicit ModulationGraph(PluginProcessor& p) : PanelGraph(p, CustomLookAndFeel::accentCyan, "Two seconds of it", { "chorusTremoloMode", "chorusRate", "chorusDepth", "chorusMix" })
+        explicit ModulationGraph(PluginProcessor& p)
+            : PanelGraph(p, CustomLookAndFeel::accentCyan, "Two seconds of it",
+                         { "chorusTremoloMode", "chorusRate", "chorusDepth", "chorusMix", "delaySync", "modShape", "modChance", "flutterDepth", "flutterRate" })
         {
         }
 
     private:
-        bool echoes() const override { return static_cast<int>(value("chorusTremoloMode")) == static_cast<int>(ModulationType::Delay); }
+        ModulationType mode() const { return static_cast<ModulationType>(static_cast<int>(value("chorusTremoloMode"))); }
+        bool echoes() const { return mode() == ModulationType::Delay; }
+        ControlInfo::Effect effect() const override
+        {
+            return echoes() ? ControlInfo::Effect::Delay : (mode() == ModulationType::WowFlutter ? ControlInfo::Effect::WowFlutter : ControlInfo::Effect::Other);
+        }
 
         juce::Point<float> anchor() const override
         {
-            const float rate = value("chorusRate");
-            if (echoes()) return { (0.040f + rate / 12.0f * 0.760f) / 2.0f, 0.5f + 0.4f * std::sqrt(value("chorusMix")) }; // the first echo
-            return onCurve(left, juce::jmin(1.0f, 0.25f / rate / 2.0f)); // the first crest
+            if (echoes()) return { delay / span, 0.5f + 0.4f * std::sqrt(value("chorusMix")) }; // the first echo
+            const float turns = mode() == ModulationType::WowFlutter ? ChorusTremolo::wowRateAt(value("chorusRate")) : value("chorusRate");
+            return onCurve(left, juce::jmin(1.0f, 0.25f / turns / 2.0f)); // the first crest
         }
 
         void compute() override
         {
-            setAxes({ "chorusRate", echoes() ? "Time" : "Rate", !echoes() }, { "chorusDepth", echoes() ? "Repeats" : "Depth" });
+            const float mix = value("chorusMix"), depth = value("chorusDepth"), rate = value("chorusRate");
+            const float synced = PluginProcessor::syncedDelay(static_cast<int>(value("delaySync")), processor.getTempo());
+            if (echoes()) setAxes(synced > 0.0f ? Axis { "chorusMix", "Mix" } : Axis { "chorusRate", "Time" }, { "chorusDepth", "Repeats" });
+            else if (mode() == ModulationType::WowFlutter) setAxes({ "flutterDepth", "Flutter" }, { "chorusDepth", "Wow" });
+            else setAxes({ "chorusRate", "Rate", true }, { "chorusDepth", "Depth" });
             left.clear();
             right.clear();
-            const float mix = value("chorusMix"), depth = value("chorusDepth"), rate = value("chorusRate");
+            delay = synced > 0.0f ? synced : static_cast<float>(ChorusTremolo::delayAt(rate));
+            span = echoes() ? std::max(2.0f, 3.0f * delay) : 2.0f;
+            title = echoes() && span > 2.0f ? juce::String(span, 1) + " seconds of it" : juce::String("Two seconds of it");
             if (echoes())
             {
-                constexpr int columns = 200, step = 480;
+                constexpr int columns = 200;
+                const int step = juce::roundToInt(span * 48000.0f / columns);
+                ChorusTremolo::Motion motion;
+                motion.delaySeconds = synced;
                 ChorusTremolo model;
                 model.prepare(48000.0);
-                model.configure(static_cast<int>(ModulationType::Delay), rate, depth, mix);
+                model.configure(ModulationType::Delay, rate, depth, mix, motion);
                 for (int c = 0; c < columns; ++c)
                 {
                     float l = 0.0f, r = 0.0f;
@@ -638,16 +664,23 @@ namespace ModelKeys
                 }
                 return;
             }
-            const auto mode = static_cast<ModulationType>(static_cast<int>(value("chorusTremoloMode")));
-            const bool opposite = mode == ModulationType::Tremolo;
+            const bool tape = mode() == ModulationType::WowFlutter;
+            constexpr float points = 200.0f; // in a second
+            const auto turns = [](float hz) { return juce::MathConstants<float>::twoPi * hz / points; };
+            Wobble slow, quick;
+            slow.reset();
+            quick.reset(0x1B56C4E9u);
+            slow.set(turns(tape ? ChorusTremolo::wowRateAt(rate) : rate), static_cast<ModulationShape>(static_cast<int>(value("modShape"))), value("modChance"), 0.8f);
+            quick.set(turns(tape ? value("flutterRate") : rate * 4.5f + 1.0f), ModulationShape::Sine, tape ? value("modChance") : 0.0f, 1.0f);
+            const float quickDepth = tape ? 0.3f * value("flutterDepth") : (mode() == ModulationType::Ensemble ? 0.3f * depth : 0.0f);
+            const float slowDepth = tape || mode() == ModulationType::Ensemble ? 0.7f * depth : depth;
             for (int i = 0; i <= 400; ++i)
             {
-                const float t = 2.0f * static_cast<float>(i) / 400.0f, w = juce::MathConstants<float>::twoPi * t;
-                float a = std::sin(w * rate), b = opposite ? -a : std::cos(w * rate);
-                if (mode == ModulationType::Ensemble) { a = 0.7f * a + 0.3f * std::sin(w * (rate * 4.5f + 1.0f)); b = 0.7f * b + 0.3f * std::cos(w * (rate * 4.5f + 1.0f)); }
-                if (mode == ModulationType::WowFlutter) { a = 0.75f * std::sin(w * (0.4f + 0.6f * rate)) + 0.25f * std::sin(w * (5.5f + 4.0f * rate)); b = a; }
-                left.push_back(0.5f + 0.46f * depth * a);
-                right.push_back(0.5f + 0.46f * depth * b);
+                const float a = slow.at(0.0f, 0), b = mode() == ModulationType::Tremolo ? -a : slow.at(tape ? 0.45f : 1.5707963f, 1);
+                left.push_back(0.5f + 0.46f * (slowDepth * a + quickDepth * quick.at(0.0f, 0)));
+                right.push_back(0.5f + 0.46f * (slowDepth * b + quickDepth * quick.at(tape ? 0.85f : 1.5707963f, 1)));
+                slow.advance();
+                quick.advance();
             }
         }
 
@@ -672,6 +705,7 @@ namespace ModelKeys
             drawCurve(g, area, left, accent.withAlpha(heard), -1.0f);
         }
 
+        float delay = 0.3f, span = 2.0f;
         std::vector<float> left, right;
     };
 
@@ -719,10 +753,25 @@ namespace ModelKeys
     };
 
     /** Splits a section under its lists into the picture and the row of knobs. */
-    inline juce::Rectangle<int> takeGraphArea(juce::Rectangle<int>& area)
+    inline juce::Rectangle<int> takeGraphArea(juce::Rectangle<int>& area, int rows = 1)
     {
-        const int knobs = juce::jlimit(74, 112, area.getHeight() * 55 / 100);
+        const int knobs = juce::jlimit(74, rows * (rows > 1 ? 88 : 112), area.getHeight() * (rows > 1 ? 70 : 55) / 100);
         auto graph = area.removeFromTop(std::max(0, area.getHeight() - knobs));
         return graph.reduced(2, 3);
+    }
+
+    /** Spreads the knobs over rows of at most `perRow`; a shorter last row is centred. */
+    inline void layOutKnobs(juce::Rectangle<int> area, const std::vector<juce::Component*>& knobs, int perRow)
+    {
+        const int count = static_cast<int>(knobs.size());
+        if (count == 0) return;
+        const int rows = (count + perRow - 1) / perRow, columns = juce::jmin(perRow, (count + rows - 1) / rows);
+        const int width = area.getWidth() / columns, height = area.getHeight() / rows;
+        for (int i = 0; i < count; ++i)
+        {
+            const int row = i / columns, inRow = row == rows - 1 ? count - row * columns : columns;
+            const int x = area.getX() + (area.getWidth() - inRow * width) / 2 + (i % columns) * width;
+            knobs[static_cast<size_t>(i)]->setBounds(juce::Rectangle<int>(x, area.getY() + row * height, width, height).reduced(2, 1));
+        }
     }
 }

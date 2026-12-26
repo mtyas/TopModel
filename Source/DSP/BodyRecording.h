@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ImpulseHandover.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
@@ -111,6 +112,7 @@ namespace ModelKeys
             fs = sampleRate;
             wet.setSize(2, juce::jmax(1, maxBlock));
             rebuild();
+            handover.loadInto(convolution); // what is loaded before prepare() is ready when it returns
             convolution.prepare({ sampleRate, static_cast<juce::uint32>(juce::jmax(1, maxBlock)), 2 });
             amount = isActive() ? 1.0f : 0.0f;
             heard = 0.0f;
@@ -129,6 +131,7 @@ namespace ModelKeys
             `dryL` and `dryR` hold what goes into the body. At most the prepared block size. */
         void process(const float* dryL, const float* dryR, float* left, float* right, int numSamples, float mix) noexcept
         {
+            handover.loadInto(convolution);
             const float target = isActive() ? 1.0f : 0.0f;
             if (target == 0.0f && amount == 0.0f)
                 return;
@@ -190,8 +193,7 @@ namespace ModelKeys
                 energy = juce::jmax(energy, sum);
             }
             shaped.applyGain(1.0f / std::sqrt(energy)); // as loud as the string without a body
-            convolution.loadImpulseResponse(std::move(shaped), fs, juce::dsp::Convolution::Stereo::yes,
-                                            juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
+            handover.offer(std::move(shaped), fs, juce::dsp::Convolution::Stereo::yes, juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
         }
 
         juce::CriticalSection lock; // never taken by the audio thread
@@ -201,6 +203,7 @@ namespace ModelKeys
         float size = 1.0f, resonance = 1.0f;
 
         juce::dsp::Convolution convolution;
+        ImpulseHandover handover;
         juce::AudioBuffer<float> wet;
         std::atomic<bool> active { false };
         float amount = 0.0f, heard = 0.0f;

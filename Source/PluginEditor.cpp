@@ -16,9 +16,9 @@ namespace ModelKeys
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
         addAndMakeVisible(headerBar);
-        addAndMakeVisible(visualizer);
         addAndMakeVisible(exciterPanel);
         addAndMakeVisible(resonatorPanel);
+        addAndMakeVisible(visualizer); // on the resonator's panel
         addAndMakeVisible(bodyPickupPanel);
         addAndMakeVisible(fxPanel);
         addAndMakeVisible(keyboardComponent);
@@ -59,23 +59,18 @@ namespace ModelKeys
         // 3. Middle content area
         auto contentArea = bounds.reduced(8, 4);
 
-        // Visualizer at the top of content
-        visualizer.setBounds(contentArea.removeFromTop(juce::jlimit(118, 220, contentArea.getHeight() / 4)));
-        contentArea.removeFromTop(6);
+        const int gap = 6, rowHeight = (contentArea.getHeight() - gap) * 49 / 100;
 
-        // Split remaining height equally into 2 rows
-        const int rowHeight = contentArea.getHeight() / 2;
-
-        // Row 1: Exciter & Resonator
-        auto row1 = contentArea.removeFromTop(rowHeight).reduced(0, 3);
-        const int halfW = row1.getWidth() / 2;
-        exciterPanel.setBounds(row1.removeFromLeft(halfW).reduced(2, 0));
+        // Row 1: what strikes, and what sounds
+        auto row1 = contentArea.removeFromTop(rowHeight);
+        exciterPanel.setBounds(row1.removeFromLeft(row1.getWidth() * 25 / 100).reduced(2, 0));
         resonatorPanel.setBounds(row1.reduced(2, 0));
+        visualizer.setBounds(resonatorPanel.getVibrationArea() + resonatorPanel.getPosition());
 
-        // Row 2: Body/Pickup & FX
-        auto row2 = contentArea.reduced(0, 3);
-        bodyPickupPanel.setBounds(row2.removeFromLeft(halfW).reduced(2, 0));
-        fxPanel.setBounds(row2.reduced(2, 0));
+        // Row 2: where it sounds, and through what
+        contentArea.removeFromTop(gap);
+        bodyPickupPanel.setBounds(contentArea.removeFromLeft(contentArea.getWidth() * 38 / 100).reduced(2, 0));
+        fxPanel.setBounds(contentArea.reduced(2, 0));
     }
 
     bool PluginEditor::keyPressed(const juce::KeyPress& key)

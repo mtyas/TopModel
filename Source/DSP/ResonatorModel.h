@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PhysicalConstants.h"
+#include "LooseObject.h"
 #include <cmath>
 #include <array>
 #include <algorithm>
@@ -59,20 +60,14 @@ namespace ModelKeys
                 const float newX2 = r2 * (cosW2 * x2 - sinW2 * y2) + twinDrive;
                 const float newY2 = r2 * (sinW2 * x2 + cosW2 * y2);
 
-                // Sanitize against numerical overflow / NaN
-                if (std::isnan(newX1) || std::abs(newX1) > 5.0f || std::isnan(newX2) || std::abs(newX2) > 5.0f)
-                {
-                    x = 0.0f;
-                    y = 0.0f;
-                    x2 = 0.0f;
-                    y2 = 0.0f;
-                    return 0.0f;
-                }
-
                 x = newX1;
                 y = newY1;
                 x2 = newX2;
                 y2 = newY2;
+
+                // Only a broken input gets here: processSample() stops pushing long before this
+                if (!(std::abs(x) + std::abs(x2) < 40.0f))
+                    reset();
 
                 const float bloomMix = 0.50f + 0.50f * bloom;
                 return (x + bloomMix * x2) * pickupCoupling;
@@ -117,7 +112,13 @@ namespace ModelKeys
             currentBendFactor = 1.0f;
             currentStretchRatio = 1.0f;
             rattleEnv = 0.0f;
+            largestSwing = 0.0f;
+            knockBack = 0.0f;
+            object.reset();
         }
+
+        // Every note finds its bolt or screw sitting a little differently
+        void setSeed(uint32_t seed) noexcept { objectSeed = seed; }
 
         void softRetrigger(float dampingOfHighModes = 0.40f)
         {
@@ -171,6 +172,9 @@ namespace ModelKeys
                 currentPitchDropST = 0.0f;
                 pitchDropDecayRate = 0.0f;
             }
+
+            if (extras.object == Preparation::Bolt || extras.object == Preparation::Screw)
+                object.prepare(fs, f0, extras.object == Preparation::Bolt, extras.amount, objectSeed);
 
             pitchUpdateCounter = 0;
             damperAmount = 0.0f;
@@ -278,23 +282,43 @@ namespace ModelKeys
                 updateInstantaneousFrequencies();
             }
 
+            // A bow feeds the string for as long as it is drawn. The further the string swings, the less
+            // it takes up: it settles at its widest swing.
+            constexpr float freeSwing = 2.5f * 2.5f, widestSwing = 4.5f * 4.5f;
+            if (largestSwing > freeSwing)
+            {
+                const float room = std::clamp((widestSwing - largestSwing) / (widestSwing - freeSwing), 0.0f, 1.0f);
+                exciterForce *= room;
+                sympatheticForce *= room;
+            }
+            float widest = 0.0f;
+
+            exciterForce += knockBack;
+
             for (auto& m : modes)
             {
                 if (!m.active) continue;
 
                 const float sig = m.step(exciterForce, sympatheticForce);
                 sumPickup += sig;
+                widest = std::max(widest, std::max(m.x * m.x + m.y * m.y, m.x2 * m.x2 + m.y2 * m.y2));
 
                 sumVelocityAtContact += (m.y * m.sinW + 0.5f * m.y2 * m.sinW2) * m.excCoupling;
                 energyAccum += std::abs(m.x) + std::abs(m.x2);
             }
 
             totalEnergy = energyAccum;
+            largestSwing = widest;
 
             // Headroom normalization across active modes (up to 32 modes)
             sumPickup *= normFactor;
-            if (extras.object == Preparation::Paper && extras.amount > 0.0f)
-                sumPickup = rattle(sumPickup);
+            if (extras.amount > 0.0f)
+            {
+                if (extras.object == Preparation::Paper)
+                    sumPickup = rattle(sumPickup);
+                else if (extras.object == Preparation::Bolt || extras.object == Preparation::Screw)
+                    sumPickup += object.process(sumPickup, extras.amount, knockBack);
+            }
 
             return { sumPickup, sumVelocityAtContact };
         }
@@ -828,6 +852,9 @@ namespace ModelKeys
         std::array<ShapeMode, MAX_MODES> from, to;
         float rattleEnv = 0.0f, rattleDecay = 0.9995f;
         uint32_t rattleSeed = 0x2545F491u;
+        LooseObject object;
+        uint32_t objectSeed = 0x51ED270Bu;
+        float knockBack = 0.0f, largestSwing = 0.0f;
 
         std::array<Mode, MAX_MODES> modes;
     };

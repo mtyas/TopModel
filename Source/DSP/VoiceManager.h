@@ -420,6 +420,11 @@ namespace ModelKeys
             chorusTremolo.configure(mode, rate, depth, mix, enabled);
         }
 
+        void configureChorusTremolo(ChorusTremolo::Mode mode, float rate, float depth, float mix, const ChorusTremolo::Motion& motion)
+        {
+            chorusTremolo.configure(mode, rate, depth, mix, motion);
+        }
+
         void configureReverb(PlateReverb::Type type, float size, float damping, float mix, bool enabled = true)
         {
             reverb.configure(type, size, damping, mix, enabled);
@@ -523,6 +528,7 @@ namespace ModelKeys
                     std::fill(out, out + numSamples, 0.0f);
             bodyRecording.process(dryL, dryR, leftOut, rightOut, numSamples, recordingMix);
 
+            float check = 0.0f;
             for (int s = 0; s < numSamples; ++s)
             {
                 float sampleL = leftOut[s];
@@ -544,6 +550,22 @@ namespace ModelKeys
                 // Smooth musical soft-saturator (prevents harsh digital clipping or DAW automute)
                 leftOut[s]  = softLimit(sampleL);
                 rightOut[s] = softLimit(sampleR);
+                check += sampleL * 0.0f + sampleR * 0.0f; // stays 0, unless something isn't a number any more
+            }
+
+            // Whatever went wrong must not silence the plugin until the project is loaded again
+            if (!(check == 0.0f))
+            {
+                std::fill(leftOut, leftOut + numSamples, 0.0f);
+                std::fill(rightOut, rightOut + numSamples, 0.0f);
+                for (auto& v : voices)
+                    v.reset();
+                bodyL.reset();
+                bodyR.reset();
+                preamp.reset();
+                chorusTremolo.reset();
+                reverb.reset();
+                numPending = 0;
             }
         }
 

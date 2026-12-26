@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (e.g. v1.1.0)'
+        description: 'Release tag (e.g. v1.2.0)'
         required: false
-        default: 'v1.1.0'
+        default: 'v1.2.0'
 
 permissions:
   contents: write
@@ -220,12 +220,14 @@ jobs:
             - 🐧 **Linux (x64)**: [`TopModel-Linux.tar.gz`](https://github.com/mtyas/TopModel/releases/download/${{ steps.tag_info.outputs.tag }}/TopModel-Linux.tar.gz)
 
             ### New in this version
-            - **A redesigned window** that scales, with a picture you can drag in every section and calmer colours.
-            - **One string per key** that can be struck again while it rings, real pedals, rolls and strumming.
-            - **Morph between resonators**, and prepared strings.
-            - **Your own recording** as the instrument's body, and audio input to shake the strings.
-            - **MPE and tunings**, search and favourites for presets, and A/B compare.
-            - Fixed: stuck notes and loose MIDI timing. Lower CPU use.
+            - **Fixed: a crash** that could happen when the body's knobs were turned while a recorded body was playing. Updating is recommended.
+            - **Attack**: hard strokes and plucks bite, bolts rattle and screws sizzle.
+            - **Seven preamps**: transformer, console, tube, germanium, diodes, tape and clean.
+            - **A tape delay that follows the tempo**, a spring reverb that behaves like one, and shapes and randomness for the modulation.
+            - **57 new presets**; those of version 1 are kept in V1 categories. A browser with favourites, last used, search and Random.
+            - Undo straight after a change takes back that change.
+
+            Existing projects: phaser resonance, the spring reverb, bolts and screws, and strokes above 70% sound different from 1.1.
 
             ### Highlights
             - **100% Real-Time Mathematical Simulation**: No samples, zero static wavetables.
@@ -234,5 +236,5 @@ jobs:
             - **Sympathetic Bridge Coupling**: Multi-note sympathetic excitation through acoustic soundboard; dampers lift on Sustain Pedal (CC 64).
             - **10 Acoustic Body Resonances & 5 Pickup Transducers**: Real electromagnetic coils, piezos, and electrostatic sensors.
             - **Multi-FX Suite**: Analog Preamp (Tube ADAA & Tape), 7 Modulations (Chorus, Tremolo, Flanger, Ensemble, Phaser, Wow & Flutter, Tape Delay), 4 Reverbs (Plate, Room, Hall, Spring).
-            - **208 Handcrafted Presets**: Across Bass, Lead, Keys, Plucks, Pads, and Percussion.
+            - **265 Handcrafted Presets**: Across Bass, Lead, Keys, Plucks, Pads, and Percussion.
             - **Interactive Visualizer**: Dynamic standing wave modal phasor monitoring with draggable exciter and pickup sensors.

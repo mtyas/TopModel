@@ -1143,12 +1143,14 @@ int main(int argc, char** argv)
     }
 
     std::cout << "\n[BODY] A recording as the body..." << std::endl;
-    testBodyRecording([&](bool ok, const juce::String& what)
+    const auto countBody = [&](bool ok, const juce::String& what)
     {
         totalTests++;
         passedTests += ok ? 1 : 0;
         std::cout << (ok ? "  ✓ " : "  ✗ ") << what << std::endl;
-    });
+    };
+    testBodyRecording(countBody);
+    testBodyRecordingWhilePlaying(countBody);
 
     std::cout << "\n[PRESETS] Search and favourites..." << std::endl;
     testPresetBox([&](bool ok, const char* what)

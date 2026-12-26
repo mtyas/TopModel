@@ -1,4 +1,6 @@
 #pragma once
+#include <atomic>
+#include <thread>
 
 #include "../PluginProcessor.h"
 
@@ -164,4 +166,43 @@ void testBodyRecording(Check&& check)
     }
     check(jump < 0.12f, "switching while a note sounds makes no click (largest step " + juce::String(jump, 3) + ")");
     folder.deleteRecursively();
+}
+
+/** The knobs of the body turn (in the window's thread) while the audio thread plays through it */
+template <typename Check>
+void testBodyRecordingWhilePlaying(Check&& check)
+{
+    ModelKeys::BodyRecording body;
+    juce::AudioBuffer<float> hit(1, 400);
+    for (int i = 0; i < 400; ++i)
+        hit.setSample(0, i, std::exp(-0.02f * static_cast<float>(i)) * std::sin(0.3f * static_cast<float>(i)));
+    const auto data = ModelKeys::BodyRecording::encode(hit, 48000.0);
+
+    bool finite = true;
+    float loudest = 0.0f;
+    for (int round = 0; round < 4; ++round)
+    {
+        body.prepare(48000.0, 64);
+        body.setData(data);
+        std::atomic<bool> stop { false };
+        std::thread audio([&]
+        {
+            juce::AudioBuffer<float> dry(2, 64), wet(2, 64);
+            while (!stop)
+            {
+                dry.clear();
+                dry.setSample(0, 0, 0.5f);
+                wet.clear();
+                body.process(dry.getReadPointer(0), dry.getReadPointer(1), wet.getWritePointer(0), wet.getWritePointer(1), 64, 1.0f);
+                finite = finite && std::isfinite(wet.getMagnitude(0, 64));
+                loudest = juce::jmax(loudest, wet.getMagnitude(0, 64));
+            }
+        });
+        const auto until = juce::Time::getMillisecondCounter() + 250;
+        for (int i = 0; juce::Time::getMillisecondCounter() < until; ++i)
+            body.setShape(0.8f + 0.01f * static_cast<float>(i % 40), 0.5f);
+        stop = true;
+        audio.join();
+    }
+    check(finite && loudest > 0.01f && loudest < 4.0f, "A recorded body can be reshaped while it plays");
 }
